@@ -1503,6 +1503,10 @@ function avisoRespaldo(){
   if(!DB.polizas.length)return"";
   let u=null;try{u=localStorage.getItem("rye-ultimo-respaldo");}catch(e){}
   const dias=u?Math.round((Date.now()-new Date(u))/86400000):null;
+  if(NUBE){
+    if(dias!==null&&dias<=30)return"";
+    return`<div class="info-box" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>☁️ Tus datos están guardados en la nube. ${dias===null?"Como protección extra, descarga una copia de vez en cuando.":"Tu última copia extra fue hace "+dias+" días."}</span><button class="btn secondary sm" onclick="exportarBackupCRM();render()">⬇️ Descargar copia</button></div>`;
+  }
   if(dias!==null&&dias<=7)return"";
   return`<div class="alert alert-red" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>💾 ${dias===null?"Aún no has descargado un respaldo.":"Tu último respaldo fue hace "+dias+" días."} Tus datos viven solo en este navegador: descarga un respaldo para no perderlos.</span><button class="btn primary sm" onclick="exportarBackupCRM();render()">⬇️ Descargar respaldo</button></div>`;
 }
