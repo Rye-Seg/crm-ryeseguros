@@ -97,6 +97,22 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 .nav-badge.amber{background:var(--amber)}
 .nav-badge.blue{background:var(--blue)}
 
+
+#loginOverlay{position:fixed;inset:0;z-index:99999;background:#0F172A;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:100%;max-width:380px;background:#1E293B;border:1px solid #334155;border-radius:16px;padding:28px 26px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.login-card h1{margin:0 0 4px;font-size:20px;color:#F1F5F9;font-weight:800}
+.login-card p{margin:0 0 18px;font-size:12px;color:#94A3B8}
+.login-card label{display:block;font-size:11px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.5px;margin:12px 0 5px}
+.login-card input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:9px;border:1px solid #334155;background:#0F172A;color:#F1F5F9;font-size:14px;outline:none}
+.login-card input:focus{border-color:#3B82F6}
+.login-card button{width:100%;margin-top:18px;padding:12px;border:0;border-radius:9px;background:#2563EB;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.login-card button:disabled{opacity:.6;cursor:wait}
+#loginMsg{min-height:18px;margin-top:12px;font-size:12px;color:#FCA5A5}
+.login-foot{margin-top:14px;font-size:10.5px;color:#64748B;text-align:center}
+#nubeEstado{display:none;align-items:center;margin-right:8px;font-size:11px}
+.btn-salir{margin-left:auto;background:transparent;border:1px solid var(--border);color:var(--mut);border-radius:7px;font-size:10px;padding:4px 8px;cursor:pointer}
+.btn-salir:hover{color:var(--ink);border-color:var(--border-light)}
+
 .sidebar-footer{
   padding:14px;border-top:1px solid var(--border);
   display:flex;align-items:center;gap:10px;
@@ -563,6 +579,19 @@ textarea.form-control{resize:vertical;min-height:70px}
 </style>
 </head>
 <body>
+<div id="loginOverlay">
+  <form class="login-card" onsubmit="return loginEnviar(event)" autocomplete="on">
+    <h1>RYE Seguros</h1>
+    <p>Acceso privado a tu agencia. Entra con tu correo y contraseña.</p>
+    <label for="loginEmail">Correo</label>
+    <input id="loginEmail" type="email" name="username" autocomplete="username" inputmode="email" required>
+    <label for="loginPass">Contraseña</label>
+    <input id="loginPass" type="password" name="password" autocomplete="current-password" required>
+    <button id="loginBtn" type="submit">Entrar</button>
+    <div id="loginMsg" role="alert"></div>
+    <div class="login-foot">Tus datos se guardan cifrados en tu cuenta privada.</div>
+  </form>
+</div>
 
 <!-- ══ SIDEBAR ══ -->
 <nav id="sidebar">
@@ -647,6 +676,7 @@ textarea.form-control{resize:vertical;min-height:70px}
       <span id="rolUsuario">Administrador</span>
     </div>
     <span class="user-role-badge" id="rolBadge">Admin</span>
+    <button class="btn-salir" id="btnSalir" onclick="nubeSalir()" style="display:none">Salir</button>
   </div>
 </nav>
 
@@ -661,6 +691,7 @@ textarea.form-control{resize:vertical;min-height:70px}
     <input type="text" id="searchGlobal" placeholder="Buscar clientes, pólizas, prospectos…" oninput="onSearch(this.value)">
   </div>
   <div class="header-actions">
+    <span class="pill pill-green" id="nubeEstado"></span>
     <button class="btn secondary sm" onclick="exportarRapido()">⬇️ Exportar</button>
     <button class="btn primary sm" id="btnAccionPrincipal" onclick="accionPrincipal()">＋ Nuevo</button>
   </div>
@@ -925,8 +956,8 @@ function alertaSerieDuplicada(dup){
   return`⚠️ SERIE DUPLICADA\n\nEsta unidad ya tiene una póliza VIGENTE:\n• Póliza: ${dup.numero}\n• Cliente: ${c?.nombre||"—"} (${c?.cliId||"—"})\n• Estatus: ${polEstado(dup)[1]}\n\nVerifica antes de continuar.`;
 }
 
-function guardar(){localStorage.setItem(KEY,JSON.stringify(DB))}
-function guardarLeads(){localStorage.setItem(KEY_LEADS,JSON.stringify(LEADS))}
+function guardar(){localStorage.setItem(KEY,JSON.stringify(DB));nubeMarcar();}
+function guardarLeads(){localStorage.setItem(KEY_LEADS,JSON.stringify(LEADS));nubeMarcar();}
 
 function cargar(){
   try{const d=localStorage.getItem(KEY);DB=d?JSON.parse(d):null;}catch{DB=null;}
@@ -1439,7 +1470,7 @@ function updateBadges(){
   setBadge("badge-cobranza",venc);
   setBadge("badge-prospectos",nv,"blue");
   document.getElementById("nombreUsuario").textContent=usuario.nombre;
-  document.getElementById("rolUsuario").textContent=esAdmin()?"Administrador":"Vendedor";
+  document.getElementById("rolUsuario").textContent=(typeof NUBE!=="undefined"&&NUBE&&SB_SES&&SB_SES.email)?SB_SES.email:(esAdmin()?"Administrador":"Vendedor");
   document.getElementById("rolBadge").textContent=esAdmin()?"Admin":"Vendedor";
   document.getElementById("avatarSidebar").textContent=usuario.nombre.split(" ").map(x=>x[0]).join("").slice(0,2).toUpperCase();
 }
@@ -2363,7 +2394,7 @@ function vistaImportar(){
 }
 
 function exportarBackupCRM(){const backup={crm:DB,leads:LEADS,exportado:hoyISO()};try{localStorage.setItem("rye-ultimo-respaldo",new Date().toISOString());}catch(e){}descargarArchivo("respaldo-rye-"+hoyISO()+".json",JSON.stringify(backup,null,2),"application/json");}
-function importarBackupCRM(file){if(!file)return;const R=document.getElementById("backupRes");file.text().then(txt=>{try{const data=JSON.parse(txt);if(!data||(!data.polizas&&!data.crm))throw new Error("El archivo no parece un respaldo válido.");if(!confirm("Esto reemplazará los datos actuales. ¿Continuar?"))return;if(data.crm){DB=data.crm;if(data.leads)LEADS=data.leads;}else{DB=data;}normalizarDB();guardar();guardarLeads();R.innerHTML='<span class="pill pill-green">✓ Respaldo restaurado</span>';render();}catch(e){R.innerHTML='<span class="pill pill-red">Error: '+esc(e.message)+"</span>";}});}
+function importarBackupCRM(file){if(!file)return;const R=document.getElementById("backupRes");file.text().then(txt=>{try{const data=JSON.parse(txt);if(!data||(!data.polizas&&!data.crm))throw new Error("El archivo no parece un respaldo válido.");if(!confirm("Esto reemplazará los datos actuales"+(NUBE?" (también en la nube)":"")+". ¿Continuar?"))return;if(NUBE&&DB&&DB.polizas&&DB.polizas.length){try{exportarBackupCRM();}catch(e){}}if(data.crm){DB=data.crm;if(data.leads)LEADS=data.leads;}else{DB=data;}normalizarDB();guardar();guardarLeads();R.innerHTML='<span class="pill pill-green">✓ Respaldo restaurado</span>';render();}catch(e){R.innerHTML='<span class="pill pill-red">Error: '+esc(e.message)+"</span>";}});}
 function plantillaCSV(){descargarCSV("plantilla-polizas-rye.csv",[COLS_PLANTILLA,
 ["EJEMPLO-001","AUTO PARTICULAR","Automóvil","Particular","Amplia","QUALITAS","EDUARDO COLIN","EJEMPLO JUAN","PEREZ LOPEZ","5512345678","juan@email.com","PELJ800101XX1","7000","600","0","1216","8816","Anual","Tarjeta de crédito","","","1","2026-12-01","2027-12-01","15","50","Vigente","3VWFE21C04M000001","ABC123","Volkswagen","Jetta 2022","MOTOR123"],
 ["EJEMPLO-002","AUTO PARTICULAR","Automóvil","Chofer APP (Uber/DiDi)","Amplia","ANA SEGUROS","EDUARDO COLIN","EJEMPLO MARIA","LOPEZ SANTOS","5587654321","maria@email.com","LOSM850615XX2","6600","500","396","1199.36","8695.36","Mensual","Domiciliación","1256.28","676.28","1","2026-12-10","2027-12-10","15","50","Vigente","1N4AL3AP5EN000001","XYZ987","Nissan","Versa 2021","MOTOR456"]]);}
@@ -2444,6 +2475,7 @@ async function procesarArchivo(file,resId){
 }
 
 function reiniciarCRM(){
+  if(NUBE)return alert("Con la nube activa, \"Empezar limpio\" está desactivado para que no borres tus datos por error.");
   if(!confirm("Esto borra TODOS los datos de este navegador (clientes, pólizas, recibos, prospectos…).\n\n¿Ya descargaste un respaldo JSON?"))return;
   const t=prompt("Para confirmar escribe BORRAR");
   if((t||"").trim().toUpperCase()!=="BORRAR")return alert("Cancelado. No se borró nada.");
@@ -4055,10 +4087,161 @@ function exportarLeadsCSV(){const filas=[["ID","Nombre","Teléfono","Correo","Ra
 function excelCartera(vid){const v=DB.vendedores.find(x=>x.id===vid);if(!v)return;const filas=[["Póliza","Cliente","Aseguradora","Ramo","Prima","Inicio","Fin vigencia","Estatus"]];DB.polizas.filter(p=>p.vendedorId===vid&&p.estatus!=="Cancelada").forEach(p=>filas.push([p.numero,nombreDe(DB.clientes,p.clienteId),nombreDe(DB.aseguradoras,p.aseguradoraId),p.ramo,p.prima,p.inicio,finVigencia(p),polEstado(p)[1]]));descargarCSV("cartera-"+normH(v.nombre)+"-rye.csv",filas);}
 
 /* ═══════════════════════════════════════════════════
+   NUBE — login y guardado en Supabase (proyecto RYE Seguros)
+   La clave "publishable" es pública por diseño; los datos
+   los protege el login + reglas RLS de la base de datos.
+═══════════════════════════════════════════════════ */
+const SB_URL="https://ijqjkyztqrvjxdghamil.supabase.co";
+const SB_KEY="sb_publishable_Z9ceK05Lywk-D77FRIag9A_Zn-C9Min";
+const NUBE=!!SB_URL&&!MODO_DEMO;
+const SB_SES_KEY="rye-sb-session";
+let SB_SES=null,NUBE_VER=0,NUBE_SEQ=0,NUBE_PUSHED=0,NUBE_TIMER=null,NUBE_OCUPADO=false,NUBE_LISTO=false,NUBE_CONFLICTO=false;
+
+function nubeEstado(t,cls){const e=document.getElementById("nubeEstado");if(!e)return;e.style.display=NUBE?"inline-flex":"none";e.textContent=t;e.className="pill "+(cls||"pill-green");}
+function sbLeerSes(){try{SB_SES=JSON.parse(localStorage.getItem(SB_SES_KEY)||"null");}catch(e){SB_SES=null;}}
+function sbGuardarSes(j,email){SB_SES={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),email:(j.user&&j.user.email)||email||(SB_SES&&SB_SES.email)||""};try{localStorage.setItem(SB_SES_KEY,JSON.stringify(SB_SES));}catch(e){}}
+async function sbAuth(grant,body){
+  const r=await fetch(SB_URL+"/auth/v1/token?grant_type="+grant,{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  let j={};try{j=await r.json();}catch(e){}
+  if(!r.ok){
+    const m=String(j.error_description||j.msg||j.message||"");
+    const bad=/invalid login|invalid_credentials|invalid grant|invalid_grant/i.test(m+" "+(j.error_code||"")+" "+(j.error||""));
+    const err=new Error(bad?"Correo o contraseña incorrectos.":(m||"No se pudo iniciar sesión."));
+    err.auth=true;throw err;
+  }
+  return j;
+}
+async function sbToken(){
+  if(!SB_SES)throw Object.assign(new Error("Sin sesión"),{auth:true});
+  if(SB_SES.expires_at-Math.floor(Date.now()/1000)<90){
+    sbGuardarSes(await sbAuth("refresh_token",{refresh_token:SB_SES.refresh_token}));
+  }
+  return SB_SES.access_token;
+}
+async function sbRest(path,opt){
+  opt=opt||{};
+  const tok=await sbToken();
+  const r=await fetch(SB_URL+"/rest/v1/"+path,{method:opt.method||"GET",headers:Object.assign({apikey:SB_KEY,Authorization:"Bearer "+tok,"Content-Type":"application/json"},opt.headers||{}),body:opt.body?JSON.stringify(opt.body):undefined});
+  let j=null;try{j=await r.json();}catch(e){}
+  if(r.status===401){const e=new Error("Sesión expirada");e.auth=true;throw e;}
+  if(!r.ok){const e=new Error((j&&(j.message||j.hint))||("Error "+r.status));e.status=r.status;e.code=j&&j.code;throw e;}
+  return j;
+}
+function mostrarLogin(msg){
+  const o=document.getElementById("loginOverlay");o.style.display="flex";
+  document.getElementById("loginMsg").textContent=msg||"";
+  const b=document.getElementById("loginBtn");b.disabled=false;b.textContent="Entrar";
+  setTimeout(()=>{const e=document.getElementById("loginEmail");if(e&&!e.value)e.focus();else{const p=document.getElementById("loginPass");if(p)p.focus();}},50);
+}
+function ocultarLogin(){document.getElementById("loginOverlay").style.display="none";document.getElementById("loginPass").value="";document.getElementById("loginMsg").textContent="";}
+async function loginEnviar(ev){
+  if(ev)ev.preventDefault();
+  const email=document.getElementById("loginEmail").value.trim().toLowerCase(),pass=document.getElementById("loginPass").value;
+  if(!email||!pass){document.getElementById("loginMsg").textContent="Escribe tu correo y contraseña.";return false;}
+  const b=document.getElementById("loginBtn");b.disabled=true;b.textContent="Entrando…";document.getElementById("loginMsg").textContent="";
+  try{
+    sbGuardarSes(await sbAuth("password",{email,password:pass}),email);
+    if(NUBE_LISTO){ocultarLogin();NUBE_CONFLICTO=false;nubePush();return false;}
+    await nubeIniciar();
+  }catch(e){
+    mostrarLogin(e.auth?e.message:"No se pudo conectar. Revisa tu internet e intenta de nuevo.");
+  }
+  return false;
+}
+async function nubeIniciar(){
+  const msg=document.getElementById("loginMsg");msg.style.color="#93C5FD";msg.textContent="Cargando tus datos…";
+  let rows;
+  try{rows=await sbRest("crm_estado?id=eq.1&select=data,leads,version");}
+  catch(e){
+    msg.style.color="#FCA5A5";
+    if(e.auth){try{localStorage.removeItem(SB_SES_KEY);}catch(x){}SB_SES=null;return mostrarLogin("Tu sesión expiró. Entra de nuevo.");}
+    if(e.status===404||e.code==="PGRST205"||e.code==="42P01")return mostrarLogin("Falta preparar la base de datos (tabla crm_estado).");
+    return mostrarLogin("No se pudo cargar tus datos: "+e.message);
+  }
+  msg.style.color="#FCA5A5";
+  let original=null;
+  if(!rows||!rows.length){
+    let local=null;try{const d=localStorage.getItem(KEY);if(d)local=JSON.parse(d);}catch(e){}
+    const n=local&&Array.isArray(local.polizas)?local.polizas.length:0;
+    if(n>0&&confirm("Hay "+n+" póliza(s) guardadas en este navegador.\n\n¿Subirlas a la nube?\n\nAceptar = subirlas · Cancelar = empezar vacío")){
+      DB=local;try{LEADS=JSON.parse(localStorage.getItem(KEY_LEADS)||"null");}catch(e){LEADS=null;}
+    }else{DB=null;LEADS=null;}
+    if(!DB)seed();normalizarDB();if(!LEADS)seedLeads();
+    try{
+      const r=await sbRest("crm_estado",{method:"POST",headers:{Prefer:"return=representation"},body:{id:1,data:DB,leads:LEADS,version:1}});
+      NUBE_VER=r[0].version;
+    }catch(e){
+      if(e.auth)return mostrarLogin("Tu sesión expiró. Entra de nuevo.");
+      if(e.status===403||e.code==="42501")return mostrarLogin("Tu usuario no tiene autorización para este CRM.");
+      return mostrarLogin("No se pudo preparar tu espacio en la nube: "+e.message);
+    }
+  }else{
+    const r=rows[0];DB=r.data;LEADS=r.leads;NUBE_VER=r.version;
+    original=JSON.stringify([DB,LEADS]);
+    if(!DB||!Array.isArray(DB.clientes)){DB=null;seed();}
+    normalizarDB();
+    if(!LEADS||!Array.isArray(LEADS.leads)){LEADS=null;seedLeads();}
+  }
+  try{localStorage.setItem(KEY,JSON.stringify(DB));localStorage.setItem(KEY_LEADS,JSON.stringify(LEADS));}catch(e){}
+  NUBE_LISTO=true;NUBE_SEQ=0;NUBE_PUSHED=0;NUBE_CONFLICTO=false;
+  ocultarLogin();
+  const em=SB_SES&&SB_SES.email||"";
+  const ru=document.getElementById("rolUsuario");if(ru&&em)ru.textContent=em;
+  const bs=document.getElementById("btnSalir");if(bs)bs.style.display="inline-block";
+  nubeEstado("☁️ Guardado");
+  ir("inicio");
+  if(original!==null&&original!==JSON.stringify([DB,LEADS]))nubeMarcar();
+}
+function nubeMarcar(){
+  if(!NUBE||!NUBE_LISTO)return;
+  NUBE_SEQ++;nubeEstado("☁️ Guardando…","pill-amber");
+  clearTimeout(NUBE_TIMER);NUBE_TIMER=setTimeout(nubePush,1200);
+}
+async function nubePush(){
+  if(NUBE_OCUPADO||NUBE_CONFLICTO||!NUBE_LISTO||NUBE_PUSHED===NUBE_SEQ)return;
+  NUBE_OCUPADO=true;const seq=NUBE_SEQ;let fallo=false;
+  try{
+    const r=await sbRest("crm_estado?id=eq.1&version=eq."+NUBE_VER,{method:"PATCH",headers:{Prefer:"return=representation"},body:{data:DB,leads:LEADS,version:NUBE_VER+1,updated_at:new Date().toISOString()}});
+    if(!r||!r.length){NUBE_CONFLICTO=true;nubeEstado("⚠️ Conflicto","pill-red");NUBE_OCUPADO=false;return nubeConflicto();}
+    NUBE_VER=r[0].version;NUBE_PUSHED=seq;
+    nubeEstado(seq===NUBE_SEQ?"☁️ Guardado":"☁️ Guardando…",seq===NUBE_SEQ?"pill-green":"pill-amber");
+  }catch(e){
+    fallo=true;
+    if(e.auth){nubeEstado("⚠️ Sesión expirada","pill-red");mostrarLogin("Tu sesión expiró. Entra de nuevo para guardar tus cambios (no se perdió nada).");}
+    else{nubeEstado("⚠️ Sin conexión, reintentando…","pill-red");clearTimeout(NUBE_TIMER);NUBE_TIMER=setTimeout(nubePush,8000);}
+  }finally{
+    NUBE_OCUPADO=false;
+    if(!fallo&&NUBE_PUSHED!==NUBE_SEQ&&!NUBE_CONFLICTO){clearTimeout(NUBE_TIMER);NUBE_TIMER=setTimeout(nubePush,300);}
+  }
+}
+function nubeConflicto(){
+  try{exportarBackupCRM();}catch(e){}
+  alert("⚠️ Otra sesión guardó cambios más recientes en la nube.\n\nPara no perder nada, descargué un respaldo de lo que tenías aquí. Ahora se recargará con los datos de la nube.");
+  location.reload();
+}
+async function nubeSalir(){
+  if(NUBE_PUSHED!==NUBE_SEQ){
+    nubeEstado("☁️ Guardando…","pill-amber");clearTimeout(NUBE_TIMER);
+    for(let i=0;i<3&&NUBE_PUSHED!==NUBE_SEQ&&!NUBE_CONFLICTO;i++){NUBE_OCUPADO=false;await nubePush();}
+    if(NUBE_PUSHED!==NUBE_SEQ&&!confirm("No se pudieron guardar los últimos cambios en la nube.\n\n¿Salir de todas formas y perderlos?"))return;
+  }
+  try{await fetch(SB_URL+"/auth/v1/logout",{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+(SB_SES&&SB_SES.access_token||"")}});}catch(e){}
+  try{localStorage.removeItem(SB_SES_KEY);localStorage.removeItem(KEY);localStorage.removeItem(KEY_LEADS);}catch(e){}
+  NUBE_LISTO=false;location.reload();
+}
+window.addEventListener("beforeunload",e=>{if(NUBE&&NUBE_LISTO&&NUBE_PUSHED!==NUBE_SEQ){e.preventDefault();e.returnValue="";}});
+
+/* ═══════════════════════════════════════════════════
    INIT
 ═══════════════════════════════════════════════════ */
-cargar();
-ir("inicio");
+if(NUBE){
+  sbLeerSes();
+  if(SB_SES){mostrarLogin("");nubeIniciar();}else mostrarLogin("");
+}else{
+  document.getElementById("loginOverlay").style.display="none";
+  cargar();
+  ir("inicio");
+}
 </script>
 </body>
 </html>
