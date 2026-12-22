@@ -900,6 +900,10 @@ function genComisiones(p){
 
 
 const DIRECTORIO_ASEG=[{"nombre": "QUALITAS", "k": "QUALITAS", "web": "https://www.qualitas.com.mx", "siniestros": "800 800 2880 / 800 288 6700", "linkPago": "https://www.qualitas.com.mx/web/qmx/pago-de-poliza", "msi": "3, 6 MSI (bancos participantes)", "metodos": "Tarjeta crédito/débito, App Q Móvil, referencia bancaria, domiciliación", "notas": "En el menú principal seleccionar 'Paga tu póliza' con número de póliza.", "pagoLinea": "Sí (Portal y App)"}, {"nombre": "ANA SEGUROS", "k": "ANA", "web": "https://www.anaseguros.com.mx", "siniestros": "800 835 3262 / 55 5322 8200", "linkPago": "https://anaseguros.com.mx/anaweb/paga_tu_poliza.html", "msi": "3, 6, 9 MSI (MasterCard y Visa); 3 MSI AMEX", "metodos": "Tarjeta crédito/débito, MSI (3, 6 y 12), referencia bancaria", "notas": "Grúas ilimitadas (200 km). Botón 'Pagar póliza' en sitio oficial.", "pagoLinea": "Sí (Portal y App)"}, {"nombre": "HDI SEGUROS", "k": "HDI", "web": "https://www.hdi.com.mx", "siniestros": "800 019 6000 / 800 000 0434", "linkPago": "https://portalpagos.hdi.com.mx/identificaPoliza", "msi": "3, 6, 12 MSI (BBVA, Banamex, HSBC, Santander, Banorte, Azteca, Inbursa, Scotiabank)", "metodos": "Transferencia CLABE (Santander/BBVA), tarjeta vía Smart Pay / agente, OXXO, domiciliación", "notas": "Los agentes pueden generar link de pago directo mediante app Smart Pay.", "pagoLinea": "Sí (Portal y Smart Pay)"}, {"nombre": "GNP SEGUROS", "k": "GNP", "web": "https://www.gnp.com.mx", "siniestros": "55 5227 9000", "linkPago": "https://www.gnp.com.mx", "msi": "", "metodos": "Tarjeta crédito/débito, referencia bancaria, App Soy Cliente GNP", "notas": "Se requiere ingresar al portal Soy Cliente con póliza o usuario registrado.", "pagoLinea": "Sí (Portal / App Soy Cliente)"}, {"nombre": "AXA MÉXICO", "k": "AXA", "web": "https://www.axa.mx", "siniestros": "800 900 1292", "linkPago": "https://cajaaxa.mitec.com.mx/cua/inicio.do?method=loginAgente&perfil=cliente", "msi": "3, 6 MSI (AMEX, Banorte, HSBC, Santander, Banamex); 3 y 5 BBVA", "metodos": "Liga de pago por correo (vigencia 3 días), VISA/MC/Amex, CLABE, referencia ventanilla, App My AXA", "notas": "Ligas MIT-TEF con vigencia de 3 días naturales. Mismo día antes de 17:00 hrs (Visa/MC).", "pagoLinea": "Sí (Portal, App y Liga MIT)"}, {"nombre": "MAPFRE MÉXICO", "k": "MAPFRE", "web": "https://www.mapfre.com.mx", "siniestros": "800 062 7373", "linkPago": "https://zonaliados.mapfre.com.mx/cobranzaii/Gestion/Linea/LineaCBPublic.aspx?utm_source=homepage&utm_medium=banner", "msi": "", "metodos": "Tarjeta Visa/MC/Amex, débito, transferencia Santander, teléfono", "notas": "En sitio principal entrar a 'Paga tu Póliza en línea' con póliza y CP.", "pagoLinea": "Sí (Portal y App)"}, {"nombre": "SEGUROS BANORTE", "k": "BANORTE", "web": "https://www.segurosbanorte.com.mx", "siniestros": "800 500 2500 / 800 837 1133", "linkPago": "", "msi": "", "metodos": "Domiciliación mensual/trimestral, App Banorte Móvil, sucursal bancaria", "notas": "No suele generar liga externa libre; requiere pago vía banco, portal cliente o domiciliación.", "pagoLinea": "Parcial (Portal / Domiciliación)"}, {"nombre": "SEGUROS AFIRME", "k": "AFIRME", "web": "https://www.segurosafirme.com.mx", "siniestros": "800 723 4763 / 81 8318 3800", "linkPago": "https://www.segurosafirme.com.mx", "msi": "", "metodos": "Pago en línea en portal, SPEI, domiciliación bancaria, sucursal Afirme", "notas": "Fuerte en segmento Taxi / Servicio Público además de auto particular.", "pagoLinea": "Sí (Portal y SPEI)"}, {"nombre": "CHUBB SEGUROS MÉXICO", "k": "CHUBB", "web": "https://www.chubb.com/mx-es/", "siniestros": "800 223 2001", "linkPago": "https://aba.chubb.com/pago-poliza", "msi": "", "metodos": "Tarjeta crédito/débito, App Chubb Clientes, domiciliación, depósito", "notas": "Ingresar a aba.chubb.com → Servicios Express → Pago de Póliza.", "pagoLinea": "Sí (Servicios Express y App)"}, {"nombre": "ZURICH MÉXICO", "k": "ZURICH", "web": "https://www.zurich.com.mx", "siniestros": "800 288 6911", "linkPago": "https://miportal.zurich.com.mx/pagos", "msi": "12 MSI", "metodos": "Tarjeta crédito/débito, referencia bancaria, transferencia", "notas": "Sección 'Pagar mi póliza' dentro del portal de clientes.", "pagoLinea": "Sí (Portal de Pagos)"}, {"nombre": "SEGUROS INBURSA", "k": "INBURSA", "web": "https://www.inbursa.com", "siniestros": "800 911 9000 / 55 5447 8080", "linkPago": "https://www.inbursa.com", "msi": "", "metodos": "Banca en línea Inbursa, tarjeta crédito/débito, sucursales Sanborns/Inbursa", "notas": "Pago rápido desde banca digital o portal oficial.", "pagoLinea": "Sí (Portal / App Inbursa)"}, {"nombre": "SEGUROS ATLAS", "k": "ATLAS", "web": "https://www.segurosatlas.com.mx", "siniestros": "800 849 3917 / 55 9177 5050", "linkPago": "https://www.segurosatlas.com.mx", "msi": "", "metodos": "Tarjeta crédito/débito, transferencia bancaria, domiciliación", "notas": "Acceso a pagos en línea mediante número de póliza y recibo.", "pagoLinea": "Sí (Portal de Clientes)"}, {"nombre": "GENERAL DE SEGUROS", "k": "GENERAL", "web": "https://www.generaldeseguros.mx", "siniestros": "800 288 4734 / 55 5278 8800", "linkPago": "https://www.generaldeseguros.mx", "msi": "", "metodos": "Tarjeta crédito/débito, transferencia referenciada", "notas": "Cuenta con sección de pago en línea y consulta de recibos.", "pagoLinea": "Sí (Portal de Pagos)"}, {"nombre": "SEGUROS EL POTOSÍ", "k": "POTOSI", "web": "https://www.seguroselpotosi.com.mx", "siniestros": "800 480 3100", "linkPago": "https://www.seguroselpotosi.com.mx", "msi": "", "metodos": "Tarjeta crédito/débito, referencia bancaria", "notas": "Cobertura regional y nacional en auto particular.", "pagoLinea": "Sí (Portal de Clientes)"}, {"nombre": "LA LATINOAMERICANA SEGUROS", "k": "LATINOAMERICANA", "web": "https://www.latinoseguros.com.mx", "siniestros": "800 001 1900 / 55 5130 2800", "linkPago": "https://www.latinoseguros.com.mx", "msi": "", "metodos": "Tarjeta crédito/débito, transferencia bancaria", "notas": "Portal de clientes para consulta y pago de recibos.", "pagoLinea": "Sí (Portal de Pagos)"}, {"nombre": "SEGUROS VE POR MÁS (BX+)", "k": "VEPORMAS", "web": "https://www.vepormas.com", "siniestros": "55 1102 1919 / 800 837 6762", "linkPago": "https://www.vepormas.com", "msi": "", "metodos": "Banca en línea Bx+ (Transferencias y pagos → Servicios), token", "notas": "Requiere dar de alta el servicio 'Seguros Ve por Más' con referencia de póliza.", "pagoLinea": "Sí (Banca en Línea Bx+)"}];
+const COMISION_BASE_PCT=10;
+const NIVEL_GCA={QUALITAS:100,ANA:100,HDI:100,AXA:100,MAPFRE:100,BANORTE:100,GNP:70,CHUBB:70,ZURICH:70,INBURSA:70,ATLAS:70,VEPORMAS:70,LATINOAMERICANA:70,AFIRME:70,GENERAL:70,POTOSI:70};
+const ASEG_EXTRA=[["VUMI",100],["SURA",100],["AIG",100],["BUPA",100],["THONA SEGUROS",100],["GMX SEGUROS",100],["PAN AMERICAN",100],["PREVEM SEGUROS",100],["GREAT AMERICAN",100],["METLIFE",70],["TOKIO MARINE",70],["PLAN SEGURO",70],["ALLIANZ",70],["SWISS RE",70]];
+function comisionAgenciaPct(a){const n=(a&&a.nivelGCA!=null&&a.nivelGCA!=="")?+a.nivelGCA:100;return Math.round(COMISION_BASE_PCT*n)/100;}
 function keyAseg(n){n=String(n||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");n=n.replace(/\(.*?\)/g,"").replace(/\b(SEGUROS|SEGURO|DE|DEL|LA|EL|MEXICO)\b/g,"");return n.replace(/[^A-Z0-9]/g,"");}
 function aplicarDirectorioAseg(){
   (DB.aseguradoras=DB.aseguradoras||[]);
@@ -913,6 +917,13 @@ function aplicarDirectorioAseg(){
     if(!a.msi)a.msi=d.msi||"";
     if(!a.metodos)a.metodos=d.metodos||"";
     if(!a.notas)a.notas=d.notas||"";
+    if((a.nivelGCA==null||a.nivelGCA==="")&&NIVEL_GCA[d.k]!=null)a.nivelGCA=NIVEL_GCA[d.k];
+  });
+  ASEG_EXTRA.forEach(([nom,niv])=>{
+    const k=keyAseg(nom);
+    let a=DB.aseguradoras.find(x=>keyAseg(x.nombre)===k);
+    if(!a){a={id:"dir-"+k.toLowerCase(),nombre:nom,rfc:"",telefono:"",correo:"",claves:[],siniestros:"",asistencia:"",linkPago:"",msi:"",web:"",metodos:"",notas:""};DB.aseguradoras.push(a);}
+    if(a.nivelGCA==null||a.nivelGCA==="")a.nivelGCA=niv;
   });
 }
 function normalizarDB(){
@@ -2462,7 +2473,7 @@ async function procesarArchivo(file,resId){
         formaPago:forma,formaPagoMetodo:g(f,"forma_pago_metodo"),inicio,
         finVigenciaImportada:parseFecha(g(f,"fin_vigencia"))||"",
         estatusImportado:g(f,"estatus")||"Vigente",estatus:g(f,"estatus")||"Vigente",
-        comisionPct:parseFloat(g(f,"comision_pct"))||15,comisionVendedorPct:parseFloat(g(f,"comision_vendedor_pct"))||50,estatusComision:"por_cobrar",
+        comisionPct:parseFloat(g(f,"comision_pct"))||comisionAgenciaPct(aseg),comisionVendedorPct:parseFloat(g(f,"comision_vendedor_pct"))||50,estatusComision:"por_cobrar",
         inciso:"",flotillaId:"",tipoUnidad:g(f,"tipo_unidad"),usoVehiculo:g(f,"uso_vehiculo"),paquete:g(f,"paquete"),
         modelo:g(f,"modelo"),marca:g(f,"marca"),motor:g(f,"motor"),placas:g(f,"placas").toUpperCase(),serie:g(f,"serie").toUpperCase(),detalle:"",
         bitacora:[],recibos};
@@ -3400,7 +3411,7 @@ function recalcPrimaForm(){
 }
 function modalPoliza(id){
   const ex=DB.polizas.find(x=>x.id===id);
-  const p=ex||{ramo:"AUTO PARTICULAR",formaPago:"Mensual",comisionPct:15,comisionVendedorPct:50,estatus:"Vigente",inicio:hoyISO()};
+  const p=ex||{ramo:"AUTO PARTICULAR",formaPago:"Mensual",comisionPct:COMISION_BASE_PCT,comisionVendedorPct:50,estatus:"Vigente",inicio:hoyISO()};
   const opt=(lista,sel)=>lista.map(k=>`<option ${sel===k?"selected":""}>${k}</option>`).join("");
   const TIPOS=["","Automóvil","SUV","Pickup","Camioneta","Moto","Otro"];
   const USOS=["","Particular","Chofer APP (Uber/DiDi)","Delivery / reparto","Carga","Taxi","Otro"];
@@ -3415,7 +3426,7 @@ function modalPoliza(id){
     </div>
     <div class="form-group"><label class="form-label">Paquete / cobertura</label><input class="form-control" id="fp_paquete" list="fp_paquetes" value="${esc(p.paquete||"")}" placeholder="Amplia, Limitada, RC…"><datalist id="fp_paquetes"><option>Amplia</option><option>Limitada</option><option>RC</option></datalist></div>
     <div class="form-group"><label class="form-label">Cliente *</label><select class="form-control" id="fp_cli"><option value="">— Seleccionar —</option>${DB.clientes.map(c=>`<option value="${c.id}" ${p.clienteId===c.id?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select></div>
-    <div class="form-group"><label class="form-label">Aseguradora *</label><select class="form-control" id="fp_aseg"><option value="">— Seleccionar —</option>${DB.aseguradoras.map(a=>`<option value="${a.id}" ${p.aseguradoraId===a.id?"selected":""}>${esc(a.nombre)}</option>`).join("")}</select></div>
+    <div class="form-group"><label class="form-label">Aseguradora *</label><select class="form-control" id="fp_aseg" onchange="sugerirComision()"><option value="">— Seleccionar —</option>${DB.aseguradoras.map(a=>`<option value="${a.id}" ${p.aseguradoraId===a.id?"selected":""}>${esc(a.nombre)}</option>`).join("")}</select></div>
     <div class="form-group"><label class="form-label">Vendedor</label><select class="form-control" id="fp_vend">${DB.vendedores.map(v=>`<option value="${v.id}" ${p.vendedorId===v.id?"selected":""}>${esc(v.nombre)}</option>`).join("")}</select></div>
     <div style="margin:12px 0 8px;font-size:12px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px">💰 Prima (según carátula de la aseguradora)</div>
     <div class="grid2">
@@ -3441,7 +3452,7 @@ function modalPoliza(id){
     </div>
     ${ex?"":`<div class="form-group"><label class="form-label">Recibos ya pagados</label><input class="form-control" id="fp_pagados" type="number" value="0" min="0" step="1"><div style="font-size:11px;color:var(--ink3);margin-top:4px">Si registras una póliza que ya viene pagando, indica cuántos recibos ya están pagados. El primer recibo tiene 30 días hábiles de tolerancia; los demás no.</div></div>`}
     <div class="grid2">
-      <div class="form-group"><label class="form-label">% Comisión agencia (sobre prima neta)</label><input class="form-control" id="fp_comP" type="number" value="${p.comisionPct||15}" min="0" max="100"></div>
+      <div class="form-group"><label class="form-label">% Comisión agencia (sobre prima neta pagada)</label><input class="form-control" id="fp_comP" type="number" step="0.01" oninput="this.dataset.manual=1" value="${p.comisionPct||COMISION_BASE_PCT}" min="0" max="100"><div style="font-size:10.5px;color:var(--mut);margin-top:3px">Se calcula sola según el nivel de la aseguradora; puedes corregirla.</div></div>
       <div class="form-group"><label class="form-label">% Comisión vendedor</label><input class="form-control" id="fp_comV" type="number" value="${p.comisionVendedorPct||50}" min="0" max="100"></div>
     </div>
     <div style="margin:12px 0 8px;font-size:12px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;border-top:1px solid rgba(255,255,255,.08);padding-top:12px">🚗 Datos del vehículo / unidad</div>
@@ -3971,7 +3982,7 @@ function guardarPoliza(id){
     formaPago:forma,formaPagoMetodo:val("fp_metodo")||"",inicio,
     finVigenciaImportada:(ex&&inicio===ex.inicio)?(ex.finVigenciaImportada||""):"",
     estatusImportado:ex?.estatusImportado||"Vigente",estatus:ex?ex.estatus:"Vigente",
-    comisionPct:parseFloat(val("fp_comP"))||15,comisionVendedorPct:parseFloat(val("fp_comV"))||50,
+    comisionPct:parseFloat(val("fp_comP"))||COMISION_BASE_PCT,comisionVendedorPct:parseFloat(val("fp_comV"))||50,
     estatusComision:ex?.estatusComision||"por_cobrar",
     inciso:ex?.inciso||"",flotillaId:ex?.flotillaId||"",
     tipoUnidad:val("fp_tipo")||"",usoVehiculo:val("fp_uso")||"",paquete:val("fp_paquete")||"",
@@ -4047,8 +4058,15 @@ function modalAseguradora(id){const a=DB.aseguradoras.find(x=>x.id===id)||{clave
   <div class="form-group"><label class="form-label">Página web oficial</label><input class="form-control" id="fa_web" type="url" value="${esc(a.web||"")}"></div>
   <div class="form-group"><label class="form-label">Link de pago</label><input class="form-control" id="fa_lp" type="url" value="${esc(a.linkPago||"")}"></div>
   <div class="form-group"><label class="form-label">MSI / Promociones</label><input class="form-control" id="fa_msi" value="${esc(a.msi||"")}"></div>
+  <div class="form-group"><label class="form-label">Nivel de comisión (clave GCA)</label><select class="form-control" id="fa_niv">${[["","Sin nivel (se calcula como 100%)"],["100","100% · Promotoría"],["70","70% · Complementaria"],["50","50% · Fianzas"]].map(o=>`<option value="${o[0]}" ${String(a.nivelGCA??"")===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select><div style="font-size:11px;color:var(--mut);margin-top:4px">Comisión base ${COMISION_BASE_PCT}% sobre prima neta pagada × nivel.</div></div>
   <button class="btn primary" onclick="guardarAseguradora('${id||""}')">✓ Guardar</button>`);}
-function guardarAseguradora(id){if(!val("fa_nom"))return alert("El nombre es obligatorio.");const ex=id?DB.aseguradoras.find(x=>x.id===id):{};upsert("aseguradoras",{...ex,id:id||uid(),web:val("fa_web"),nombre:val("fa_nom"),rfc:ex.rfc||"",telefono:ex.telefono||"",correo:ex.correo||"",claves:ex.claves||[],siniestros:val("fa_sin"),asistencia:val("fa_asi"),linkPago:val("fa_lp"),msi:val("fa_msi")});cerrarModal();}
+function sugerirComision(){
+  const sel=document.getElementById("fp_aseg"),inp=document.getElementById("fp_comP");
+  if(!sel||!inp||inp.dataset.manual==="1")return;
+  const a=DB.aseguradoras.find(x=>x.id===sel.value);
+  if(a)inp.value=comisionAgenciaPct(a);
+}
+function guardarAseguradora(id){if(!val("fa_nom"))return alert("El nombre es obligatorio.");const ex=id?DB.aseguradoras.find(x=>x.id===id):{};upsert("aseguradoras",{...ex,id:id||uid(),web:val("fa_web"),nombre:val("fa_nom"),rfc:ex.rfc||"",telefono:ex.telefono||"",correo:ex.correo||"",claves:ex.claves||[],siniestros:val("fa_sin"),asistencia:val("fa_asi"),linkPago:val("fa_lp"),msi:val("fa_msi"),nivelGCA:val("fa_niv")===""?"":+val("fa_niv")});cerrarModal();}
 
 function modalVendedor(id){const v=DB.vendedores.find(x=>x.id===id)||{comisionPct:50,activo:true};abrirModal(id?"Editar vendedor":"Nuevo vendedor",`
   <div class="form-group"><label class="form-label">Nombre completo *</label><input class="form-control" id="fv_nom" value="${esc(v.nombre||"")}"></div>
