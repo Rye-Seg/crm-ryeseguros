@@ -2038,7 +2038,7 @@ function vistaClientes(){
     const n=misPolizas().filter(p=>p.clienteId===c.id).length;
     return`<tr>
       <td><span class="pill pill-slate" style="font-size:11px;font-family:monospace">${esc(c.cliId||"—")}</span></td>
-      <td><div class="bold">${esc(c.nombre)}</div>${c.rfc?`<div class="sub">${esc(c.rfc)}</div>`:""}</td>
+      <td><div class="bold">${esc(c.nombre)}</div>${c.rfc?`<div class="sub">${esc(c.rfc)}${(()=>{const e=edadDe(c.fechaNac);return (c.tipoPersona==="moral"?" · Persona moral":"")+(e!=null&&c.tipoPersona!=="moral"?" · "+e+" años":"")+(c.sexo&&c.tipoPersona!=="moral"?" · "+(c.sexo==="H"?"Hombre":"Mujer"):"");})()}</div>`:""}</td>
       <td>${esc(c.telefono||"—")}</td>
       <td>${esc(c.correo||"—")}</td>
       <td>${n?`<span class="pill pill-blue">${n} póliza${n>1?"s":""}</span>`:`<span class="pill pill-slate">Sin pólizas</span>`}</td>
@@ -2458,7 +2458,7 @@ async function procesarArchivo(file,resId){
       if(nomVend&&!vend){vend={id:uid(),nombre:nomVend.toUpperCase(),telefono:"",correo:"",comisionPct:50,activo:true};DB.vendedores.push(vend);nVend++;}
       const rfc=g(f,"cliente_rfc").toUpperCase();
       let cli=(rfc?DB.clientes.find(c=>(c.rfc||"").toUpperCase()===rfc):null)||DB.clientes.find(c=>normH(c.nombre)===normH(nomCli));
-      if(!cli){cli={id:uid(),cliId:siguienteCLiId(),nombre:nomCli,telefono:g(f,"cliente_telefono"),correo:g(f,"cliente_correo"),rfc,notas:""};DB.clientes.push(cli);nCli++;}
+      if(!cli){const ri=rfcInfo(rfc);cli={id:uid(),cliId:siguienteCLiId(),nombre:nomCli,telefono:g(f,"cliente_telefono"),correo:g(f,"cliente_correo"),rfc,notas:"",tipoPersona:ri.ok&&ri.tipo==="moral"?"moral":"fisica",fechaNac:ri.ok&&ri.fecha?ri.fecha:""};DB.clientes.push(cli);nCli++;}
       const pi=numImp(g(f,"pago_inicial")),ps=numImp(g(f,"pago_subsecuente"));
       const opts={neta,derechos:der,recargo:rec,iva:ivaTxt!==""?iva:undefined,pagoInicial:pi,pagoSubsecuente:ps};
       const recibos=genRecibos(prima,forma,inicio,opts);
@@ -4009,6 +4009,55 @@ function guardarPoliza(id){
   upsert("polizas",p);normalizarDB();cerrarModal();render();
 }
 
+function rfcInfo(rfc){
+  const r=String(rfc||"").toUpperCase().replace(/[\s-]/g,"");
+  if(!r)return{ok:false};
+  if(r==="XAXX010101000"||r==="XEXX010101000")return{ok:true,generico:true,tipo:r[1]==="E"?"extranjero":"fisica"};
+  let tipo=null;
+  if(/^[A-ZÑ&]{4}\d{6}[A-Z0-9]{3}$/.test(r))tipo="fisica";else if(/^[A-ZÑ&]{3}\d{6}[A-Z0-9]{3}$/.test(r))tipo="moral";
+  if(!tipo)return{ok:false};
+  const o=tipo==="fisica"?4:3,yy=+r.substr(o,2),mm=+r.substr(o+2,2),dd=+r.substr(o+4,2);
+  const hoy=new Date(),aa=hoy.getFullYear();
+  let y=2000+yy;
+  if(tipo==="fisica"){if(aa-y<18)y=1900+yy;}else{if(y>aa)y=1900+yy;}
+  const d=new Date(y,mm-1,dd);
+  if(mm<1||mm>12||dd<1||d.getMonth()!==mm-1||d.getDate()!==dd)return{ok:false,tipo};
+  const iso=y+"-"+String(mm).padStart(2,"0")+"-"+String(dd).padStart(2,"0");
+  return{ok:true,tipo,fecha:iso};
+}
+function edadDe(iso){
+  if(!iso)return null;const p=String(iso).split("-").map(Number);if(p.length<3||!p[0])return null;
+  const h=new Date();let e=h.getFullYear()-p[0];
+  if(h.getMonth()+1<p[1]||(h.getMonth()+1===p[1]&&h.getDate()<p[2]))e--;
+  return e>=0&&e<130?e:null;
+}
+function rfcAuto(){
+  const inp=document.getElementById("fc_rfc"),tp=document.getElementById("fc_tipo"),fn=document.getElementById("fc_nac");
+  if(!inp)return;
+  const i=rfcInfo(inp.value);
+  const msg=document.getElementById("fc_rfcmsg");
+  if(i.ok&&i.generico){msg.textContent="RFC genérico: no trae fecha de nacimiento.";msg.style.color="var(--mut)";}
+  else if(i.ok){
+    if(tp)tp.value=i.tipo;
+    if(fn&&fn.dataset.manual!=="1")fn.value=i.fecha;
+    msg.textContent=(i.tipo==="fisica"?"Persona física":"Persona moral")+" · fecha tomada del RFC (revísala, puedes corregirla).";msg.style.color="var(--green,#34d399)";
+  }else{msg.textContent=inp.value.trim()?"RFC con formato no válido.":"";msg.style.color="#fca5a5";}
+  tipoPersonaUI();
+}
+function tipoPersonaUI(){
+  const tp=document.getElementById("fc_tipo"),sx=document.getElementById("fc_sexo_g"),lb=document.getElementById("fc_nac_lb");
+  if(!tp)return;
+  const mor=tp.value==="moral";
+  if(sx)sx.style.display=mor?"none":"";
+  if(lb)lb.textContent=mor?"Fecha de constitución":"Fecha de nacimiento";
+  edadUI();
+}
+function edadUI(){
+  const fn=document.getElementById("fc_nac"),ed=document.getElementById("fc_edad"),tp=document.getElementById("fc_tipo");
+  if(!fn||!ed)return;
+  const e=edadDe(fn.value);
+  ed.textContent=e==null?"—":e+(tp&&tp.value==="moral"?" años de antigüedad":" años");
+}
 function modalCliente(id){
   const c=DB.clientes.find(x=>x.id===id)||{};
   const cliId=c.cliId||siguienteCLiId();
@@ -4030,20 +4079,34 @@ function modalCliente(id){
     <div class="form-group"><label class="form-label">Teléfono</label><input class="form-control" id="fc_tel" value="${esc(c.telefono||"")}"></div>
     <div class="form-group"><label class="form-label">Correo</label><input class="form-control" id="fc_cor" type="email" value="${esc(c.correo||"")}"></div>
   </div>
-  <div class="form-group"><label class="form-label">RFC</label><input class="form-control" id="fc_rfc" value="${esc(c.rfc||"")}"></div>
+  <div class="form-group"><label class="form-label">RFC</label><input class="form-control" id="fc_rfc" value="${esc(c.rfc||"")}" oninput="this.value=this.value.toUpperCase();rfcAuto()" maxlength="13" placeholder="13 caracteres (física) · 12 (moral)"><div id="fc_rfcmsg" style="font-size:11px;margin-top:4px;min-height:14px"></div></div>
+  <div class="grid2">
+    <div class="form-group"><label class="form-label">Tipo de persona</label><select class="form-control" id="fc_tipo" onchange="tipoPersonaUI()"><option value="fisica" ${(c.tipoPersona||"fisica")==="fisica"?"selected":""}>Persona física</option><option value="moral" ${c.tipoPersona==="moral"?"selected":""}>Persona moral</option></select></div>
+    <div class="form-group" id="fc_sexo_g"><label class="form-label">Sexo</label><select class="form-control" id="fc_sexo"><option value="">—</option><option value="H" ${c.sexo==="H"?"selected":""}>Hombre</option><option value="M" ${c.sexo==="M"?"selected":""}>Mujer</option></select></div>
+  </div>
+  <div class="grid2">
+    <div class="form-group"><label class="form-label" id="fc_nac_lb">Fecha de nacimiento</label><input class="form-control" id="fc_nac" type="date" value="${esc(c.fechaNac||"")}" oninput="this.dataset.manual=1;edadUI()"></div>
+    <div class="form-group"><label class="form-label">Edad</label><div id="fc_edad" style="padding:9px 12px;font-weight:700">—</div></div>
+  </div>
   <div class="form-group"><label class="form-label">Notas</label><textarea class="form-control" id="fc_notas" rows="2">${esc(c.notas||"")}</textarea></div>
   <button class="btn primary" onclick="guardarCliente('${id||""}')">✓ Guardar</button>`,false);
+  const fn=document.getElementById("fc_nac");if(fn&&fn.value)fn.dataset.manual="1";
+  if(c.rfc)rfcAuto();else tipoPersonaUI();
 }
 function guardarCliente(id){
   if(!val("fc_nom"))return alert("El nombre es obligatorio.");
   const ex=id?DB.clientes.find(x=>x.id===id):null;
   upsert("clientes",{
+    ...(ex||{}),
     id:id||uid(),
     cliId:ex?.cliId||siguienteCLiId(),
     nombre:val("fc_nom").toUpperCase(),
     telefono:val("fc_tel"),
     correo:val("fc_cor"),
     rfc:val("fc_rfc"),
+    tipoPersona:val("fc_tipo")||"fisica",
+    sexo:val("fc_tipo")==="moral"?"":val("fc_sexo"),
+    fechaNac:val("fc_nac"),
     notas:val("fc_notas")
   });
   cerrarModal();
