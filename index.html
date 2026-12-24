@@ -930,6 +930,7 @@ function normalizarDB(){
   if(!DB.settings?.rye)DB.settings={rye:{empresa:"RYE Seguros",webhookUrl:"",diasAviso:15}};
   ['vendedores','aseguradoras','clientes','polizas','siniestros','campanias','contactosCampania','documentos','comunicaciones','liquidaciones'].forEach(k=>{if(!Array.isArray(DB[k]))DB[k]=[];});
   aplicarDirectorioAseg();
+  try{sincComisionesPagadas();}catch(e){}
   // Asignar ID legible a clientes que no lo tengan
   let maxCli=0;
   DB.clientes.forEach(c=>{if(c.cliId){const n=parseInt(c.cliId.replace("RYE-CLI-",""))||0;if(n>maxCli)maxCli=n;}});
@@ -1021,14 +1022,7 @@ function convertirLeadACliente(id){
 function waRecibo(polId,n){modalMensaje(polId,n,'pago_vencido');}
 
 function rafagaCobranza(){
-  const todos=todosRecibos();
-  const activos=todos.filter(r=>!esCancelada(r.poliza));
-  let base=todos;
-  if(filtro==="avisos")   base=activos.filter(r=>!r.pagado&&daysUntil(r.vence)>=0&&daysUntil(r.vence)<=diasAviso());
-  else if(filtro==="vencidos") base=activos.filter(r=>!r.pagado&&daysUntil(r.vence)<0);
-  else base=activos.filter(r=>!r.pagado);
-
-  const aptos=base.filter(r=>!esCancelada(r.poliza)&&!r.pagado);
+  const aptos=cobCampana();
   const conTel=aptos.filter(r=>{const c=DB.clientes.find(x=>x.id===r.poliza.clienteId);return c?.telefono;});
 
   if(!conTel.length){alert("No hay recibos pendientes con teléfono en este filtro.");return;}
@@ -1037,7 +1031,7 @@ function rafagaCobranza(){
   const etiqs={avisos:"⏰ próximos a vencer",vencidos:"🔴 vencidos","":`pendientes (todos)`};
   const etiq=etiqs[filtro]||"pendientes";
   const tipo=filtro==="avisos"?"recordatorio":"pago_vencido";
-  const tipoLabel=filtro==="avisos"?"Recordatorio de pago":"Aviso de pago vencido";
+  const tipoLabel=filtro==="avisos"?"Recordatorio de pago":(filtro==="vencidos"?"Aviso de pago vencido":"Aviso / recordatorio de pago");
 
   if(!confirm(`📱 Campaña WA — ${tipoLabel}\n\nSe abrirá WhatsApp para ${conTel.length} recibo${conTel.length>1?"s":""} ${etiq}.${sinTel?" ("+sinTel+" sin teléfono se omiten)":""}\n\nSe abrirá una ventana por cliente. ¿Continuar?`))return;
 
@@ -1046,7 +1040,7 @@ function rafagaCobranza(){
     if(i>=conTel.length)return;
     const r=conTel[i];
     i++;
-    waReciboDirecto(r.poliza.id, r.n, tipo);
+    waReciboDirecto(r.poliza.id, r.n, filtro==="avisos"?"recordatorio":(daysUntil(r.vence)<0?"pago_vencido":"recordatorio"));
     // Pausa de 1.5s entre aperturas para no saturar el navegador
     if(i<conTel.length) setTimeout(siguiente, 1500);
   }
@@ -1360,7 +1354,19 @@ function waResumen(id){const c=DB.clientes.find(x=>x.id===id);if(!c)return;const
 function marcarPagado(polId,n){
   const p=DB.polizas.find(x=>x.id===polId);if(!p)return;
   if(!confirm("Marcar recibo como pagado?"))return;
-  p.recibos[n-1].pagado=true;p.recibos[n-1].fechaPago=hoyISO();guardar();render();
+  p.recibos[n-1].pagado=true;p.recibos[n-1].fechaPago=hoyISO();sincComisionesPagadas();guardar();render();
+}
+/* La comisión se gana por recibo PAGADO: monto esperado del recibo (base × % × monto/total). */
+function sincComisionesPagadas(){
+  let cambios=0;
+  (DB.polizas||[]).forEach(p=>{
+    if(!Array.isArray(p.comisiones)||p.comisiones.length!==(p.recibos||[]).length)p.comisiones=genComisiones(p);
+    p.recibos.forEach((r,i)=>{
+      const c=p.comisiones[i];if(!c)return;
+      if(r.pagado&&c.estado==="pendiente"&&!(+c.generado>0)&&+c.esperado>0){c.generado=c.esperado;c.estado="reportada";cambios++;}
+    });
+  });
+  return cambios;
 }
 function renovarPoliza(id){
   const p=DB.polizas.find(x=>x.id===id);if(!p)return;
@@ -1957,77 +1963,120 @@ function marcarNoRenovada(id){
 }
 
 /* ─── COBRANZA ─── */
-function vistaCobranza(){
-  const todos=todosRecibos();
-  // Helpers de clasificación
-  const activos=todos.filter(r=>!esCancelada(r.poliza));
-  const cancFP=todos.filter(r=>r.poliza.estatus==="Cancelada · Falta de pago");
-  const cancSol=todos.filter(r=>r.poliza.estatus==="Cancelada · Solicitud del cliente");
-
-  let base=todos;
-  if(filtro==="avisos")   base=activos.filter(r=>!r.pagado&&daysUntil(r.vence)>=0&&daysUntil(r.vence)<=diasAviso());
-  if(filtro==="vencidos") base=activos.filter(r=>!r.pagado&&daysUntil(r.vence)<0);
-  if(filtro==="canc-fp")  base=cancFP;
-  if(filtro==="canc-sol") base=cancSol;
-
-  const chips=[
-    {id:"",label:`Todos (${todos.length})`},
-    {id:"avisos",label:`⏰ Próx. ${diasAviso()}d (${activos.filter(r=>!r.pagado&&daysUntil(r.vence)>=0&&daysUntil(r.vence)<=diasAviso()).length})`},
-    {id:"vencidos",label:`🔴 Vencidos (${activos.filter(r=>!r.pagado&&daysUntil(r.vence)<0).length})`},
-    {id:"canc-fp",label:`💳 Canc. falta pago (${cancFP.length})`},
-    {id:"canc-sol",label:`✋ Canc. solicitud (${cancSol.length})`},
-  ];
-
-  const esCancView=filtro==="canc-fp"||filtro==="canc-sol";
-
-  const rows=base.filter(r=>match(nombreDe(DB.clientes,r.poliza.clienteId),r.poliza.numero)).map(r=>{
-    const [cls,label]=reciboEstado(r);
-    const isCancPol=esCancelada(r.poliza);
-    // Badge de póliza cancelada
-    const cancBadge=isCancPol?`<div class="sub" style="color:var(--red)">${r.poliza.estatus==="Cancelada · Falta de pago"?"💳 Canc. falta pago":"✋ Canc. solicitud"}</div>`:"";
-    return`<tr${isCancPol?` style="opacity:.8;background:rgba(239,68,68,.04)"`:""}>
-      <td><span class="bold">${esc(nombreDe(DB.clientes,r.poliza.clienteId))}</span>${cancBadge}</td>
-      <td class="sub">${esc(r.poliza.numero)}</td>
-      <td>${r.n} de ${r.poliza.recibos.length}</td>
-      <td class="bold">${money(r.monto)}</td>
-      <td>${fdate(r.vence)}</td>
-      <td><span class="pill ${cls}">${label}</span></td>
-      <td style="text-align:right;white-space:nowrap;display:flex;gap:4px;padding:12px 16px">
-        ${!isCancPol&&!r.pagado?`<button class="btn ghost icon-only sm" onclick="waRecibo('${r.poliza.id}',${r.n})" title="WhatsApp cobro">📱</button><button class="btn success sm" onclick="marcarPagado('${r.poliza.id}',${r.n})">✓ Pagado</button>`:""}
-        ${isCancPol?`<span class="pill pill-slate" style="font-size:11px">Póliza cancelada</span>`:""}
-      </td>
-    </tr>`;
+let COB_ABIERTAS=new Set();
+function cobInfo(p){
+  const rs=(p.recibos||[]).map((r,i)=>({...r,n:i+1,poliza:p}));
+  const pend=rs.filter(r=>!r.pagado);
+  return{p,rs,pend,venc:pend.filter(r=>daysUntil(r.vence)<0),prox:pend.filter(r=>{const d=daysUntil(r.vence);return d>=0&&d<=diasAviso();}),pagados:rs.length-pend.length};
+}
+function cobFilas(f){
+  const out=[];
+  misPolizas().forEach(p=>{
+    const i=cobInfo(p),canc=esCancelada(p);
+    let shown=null,extra=0;
+    if(f==="canc-fp"){if(p.estatus!=="Cancelada · Falta de pago")return;shown=i.pend[0]||null;}
+    else if(f==="canc-sol"){if(p.estatus!=="Cancelada · Solicitud del cliente")return;shown=i.pend[0]||null;}
+    else{
+      if(canc)return;
+      if(f==="vencidos"){if(!i.venc.length)return;shown=i.venc[0];extra=i.venc.length-1;}
+      else if(f==="avisos"){if(!i.prox.length)return;shown=i.prox[0];}
+      else if(f==="todas"){shown=i.venc[0]||i.pend[0]||null;extra=Math.max(0,i.venc.length-1);}
+      else{if(!i.pend.length)return;shown=i.venc[0]||i.pend[0];extra=Math.max(0,i.venc.length-1);}
+    }
+    out.push({p,i,shown,extra,canc});
   });
-
-  // KPIs cobranza activa
-  const totalVencidoAmt=activos.filter(r=>!r.pagado&&daysUntil(r.vence)<0).reduce((s,r)=>s+r.monto,0);
-  const totalProx=activos.filter(r=>!r.pagado&&daysUntil(r.vence)>=0&&daysUntil(r.vence)<=diasAviso()).length;
-
-  // Recibos de la vista actual aptos para campaña WA (activos, no pagados, con teléfono)
-  const aptosCampana=base.filter(r=>!esCancelada(r.poliza)&&!r.pagado);
-  const conTel=aptosCampana.filter(r=>{const c=DB.clientes.find(x=>x.id===r.poliza.clienteId);return c?.telefono;});
-
+  out.sort((a,b)=>(a.shown?a.shown.vence:"9999").localeCompare(b.shown?b.shown.vence:"9999"));
+  return out;
+}
+function cobCampana(){
+  const f=(filtro==="todas")?"":filtro;
+  if(f==="canc-fp"||f==="canc-sol")return[];
+  return cobFilas(f).filter(x=>x.shown&&!x.canc).map(x=>x.shown).filter(r=>f==="avisos"||f==="vencidos"||daysUntil(r.vence)<=diasAviso());
+}
+function cobToggle(id){
+  const d=document.getElementById("cobdet-"+id),c=document.getElementById("cobc-"+id);
+  if(!d)return;
+  const abrir=d.style.display==="none";
+  d.style.display=abrir?"table-row":"none";
+  if(c)c.textContent=abrir?"▾":"▸";
+  if(abrir)COB_ABIERTAS.add(id);else COB_ABIERTAS.delete(id);
+}
+function vistaCobranza(){
+  const buscando=!!busqueda&&filtro!=="canc-fp"&&filtro!=="canc-sol";
+  const f=buscando?"todas":filtro;
+  const filasTodas=cobFilas(f);
+  const filas=filasTodas.filter(x=>match(nombreDe(DB.clientes,x.p.clienteId),x.p.numero));
+  const abrirAuto=!!busqueda&&filas.length<=2;
+  const todos=todosRecibos();
+  const activos=todos.filter(r=>!esCancelada(r.poliza));
+  const recVenc=activos.filter(r=>!r.pagado&&daysUntil(r.vence)<0);
+  const recProx=activos.filter(r=>!r.pagado&&daysUntil(r.vence)>=0&&daysUntil(r.vence)<=diasAviso());
+  const nVenc=cobFilas("vencidos").length;
+  const chips=[
+    {id:"",label:`Por cobrar (${cobFilas("").length})`},
+    {id:"avisos",label:`⏰ Próx. ${diasAviso()}d (${cobFilas("avisos").length})`},
+    {id:"vencidos",label:`🔴 Vencidos (${nVenc})`},
+    {id:"todas",label:`📋 Todas las pólizas (${cobFilas("todas").length})`},
+    {id:"canc-fp",label:`💳 Canc. falta pago (${cobFilas("canc-fp").length})`},
+    {id:"canc-sol",label:`✋ Canc. solicitud (${cobFilas("canc-sol").length})`},
+  ];
+  const rows=filas.map(x=>{
+    const{p,i,shown,extra,canc}=x;
+    const open=COB_ABIERTAS.has(p.id)||abrirAuto;
+    const cli=nombreDe(DB.clientes,p.clienteId),aseg=nombreDe(DB.aseguradoras,p.aseguradoraId);
+    const total=p.recibos.length;
+    let cRec="—",cMonto="—",cFecha="—",cEst=`<span class="pill pill-green">✓ Al corriente</span>`;
+    if(shown){
+      const[cls,label]=reciboEstado(shown);
+      cRec=`${shown.n} de ${total}${extra?` <span class="pill pill-red" style="font-size:10px">+${extra} vencido${extra>1?"s":""}</span>`:""}`;
+      cMonto=money(shown.monto);cFecha=fdate(shown.vence);cEst=`<span class="pill ${cls}">${label}</span>`;
+    }
+    const cancBadge=canc?`<div class="sub" style="color:var(--red)">${p.estatus==="Cancelada · Falta de pago"?"💳 Canc. falta pago":"✋ Canc. solicitud"}</div>`:"";
+    const btnsDe=r=>(!canc&&!r.pagado)?`<button class="btn ghost icon-only sm" onclick="event.stopPropagation();waRecibo('${p.id}',${r.n})" title="WhatsApp cobro">📱</button> <button class="btn success sm" onclick="event.stopPropagation();marcarPagado('${p.id}',${r.n})">✓ Pagado</button>`:"";
+    const detalle=i.rs.map(r=>{
+      const[cls,label]=reciboEstado(r);const cur=shown&&r.n===shown.n&&!r.pagado;
+      return`<tr${cur?` style="background:rgba(59,130,246,.10)"`:""}><td>${r.n} de ${total}${cur?` <span class="sub">← por cobrar</span>`:""}</td><td>${money(r.monto)}</td><td>${fdate(r.vence)}</td><td><span class="pill ${cls}">${label}</span></td><td class="sub">${r.pagado&&r.fechaPago?fdate(r.fechaPago):"—"}</td><td style="text-align:right;white-space:nowrap">${btnsDe(r)}</td></tr>`;
+    }).join("");
+    return`<tr style="cursor:pointer${canc?";opacity:.8":""}" onclick="cobToggle('${p.id}')">
+      <td id="cobc-${p.id}" style="width:22px;color:var(--mut)">${open?"▾":"▸"}</td>
+      <td><span class="bold">${esc(cli)}</span><div class="sub">${esc(aseg)}</div>${cancBadge}</td>
+      <td class="sub">${esc(p.numero)}</td>
+      <td>${cRec}</td>
+      <td class="bold">${cMonto}</td>
+      <td>${cFecha}</td>
+      <td>${cEst}</td>
+      <td class="sub">${i.pagados}/${total}</td>
+      <td style="text-align:right;white-space:nowrap">${shown?btnsDe(shown):""}</td>
+    </tr>
+    <tr class="cob-det" id="cobdet-${p.id}" style="display:${open?"table-row":"none"}"><td colspan="9" style="background:rgba(255,255,255,.025);padding:10px 16px 14px 40px">
+      <div class="sub" style="margin-bottom:8px">${esc(p.formaPago||"")} · vigencia ${fdate(p.inicio)} al ${fdate(finVigencia(p))} · ${i.pagados} de ${total} recibos pagados</div>
+      <table style="width:100%"><thead><tr><th>Recibo</th><th>Monto</th><th>Fecha límite</th><th>Estatus</th><th>Pagado el</th><th></th></tr></thead><tbody>${detalle}</tbody></table>
+    </td></tr>`;
+  });
+  const montoVenc=recVenc.reduce((a,r)=>a+r.monto,0);
+  const nCamp=cobCampana().filter(r=>{const c=DB.clientes.find(x=>x.id===r.poliza.clienteId);return c?.telefono;}).length;
+  const vacio=buscando?"No encontré pólizas con esa búsqueda.":(filtro==="todas"?"Sin pólizas registradas.":(filtro?"Sin pólizas con este filtro. ¡Buenas noticias! 🎉":"Nada por cobrar. 🎉"));
   return`<div class="page-header">
     <div class="page-header-row">
-      <div><h1>Cobranza</h1><p>Recibos de pago — pólizas activas y canceladas</p></div>
+      <div><h1>Cobranza</h1><p>Una fila por póliza con su siguiente recibo por cobrar · toca una póliza para ver todos sus recibos</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        ${conTel.length>0?`<button class="btn secondary" onclick="rafagaCobranza()" title="Abrir WA para cada recibo pendiente del filtro actual">📱 Campaña WA (${conTel.length})</button>`:""}
-        <button class="btn ghost sm" onclick="excelCobranza()">⬇️ Excel</button>
+        ${nCamp>0?`<button class="btn secondary" onclick="rafagaCobranza()" title="Abrir WA para cada recibo por cobrar de esta lista">📱 Campaña WA (${nCamp})</button>`:""}
+        <button class="btn ghost sm" onclick="excelCobranza()" title="Todos los recibos de todas las pólizas">⬇️ Excel</button>
       </div>
     </div>
   </div>
   <div class="kpi-grid cols4">
-    <div class="kpi-card red" style="cursor:pointer" onclick="ir('cobranza','vencidos')"><div class="kpi-icon">⚠️</div><div class="kpi-label">Vencidos</div><div class="kpi-value">${activos.filter(r=>!r.pagado&&daysUntil(r.vence)<0).length}</div><div class="kpi-sub">${money(totalVencidoAmt)}</div></div>
-    <div class="kpi-card amber" style="cursor:pointer" onclick="ir('cobranza','avisos')"><div class="kpi-icon">⏰</div><div class="kpi-label">Próx. ${diasAviso()}d</div><div class="kpi-value">${totalProx}</div></div>
-    <div class="kpi-card green"><div class="kpi-icon">✅</div><div class="kpi-label">Pagados</div><div class="kpi-value">${todos.filter(r=>r.pagado).length}</div></div>
-    <div class="kpi-card red" style="cursor:pointer;opacity:.8" onclick="ir('cobranza','canc-fp')"><div class="kpi-icon">💳</div><div class="kpi-label">Canc. falta pago</div><div class="kpi-value">${cancFP.length}</div></div>
+    <div class="kpi-card red" style="cursor:pointer" onclick="ir('cobranza','vencidos')"><div class="kpi-icon">⚠️</div><div class="kpi-label">Vencidos</div><div class="kpi-value">${recVenc.length}</div><div class="kpi-sub">${money(montoVenc)} · ${nVenc} póliza${nVenc!==1?"s":""}</div></div>
+    <div class="kpi-card amber" style="cursor:pointer" onclick="ir('cobranza','avisos')"><div class="kpi-icon">⏰</div><div class="kpi-label">Próx. ${diasAviso()}d</div><div class="kpi-value">${recProx.length}</div><div class="kpi-sub">recibos</div></div>
+    <div class="kpi-card green"><div class="kpi-icon">✅</div><div class="kpi-label">Recibos pagados</div><div class="kpi-value">${todos.filter(r=>r.pagado).length}</div><div class="kpi-sub">de ${todos.length}</div></div>
+    <div class="kpi-card red" style="cursor:pointer;opacity:.8" onclick="ir('cobranza','canc-fp')"><div class="kpi-icon">💳</div><div class="kpi-label">Canc. falta pago</div><div class="kpi-value">${cobFilas("canc-fp").length}</div></div>
   </div>
-  <div class="filter-row">${chips.map(c=>`<button class="filter-chip ${filtro===c.id?"active":""}" onclick="ir('cobranza','${c.id}')">${c.label}</button>`).join("")}</div>
+  <div class="filter-row">${chips.map(c=>`<button class="filter-chip ${(buscando?"todas":filtro)===c.id?"active":""}" onclick="ir('cobranza','${c.id}')">${c.label}</button>`).join("")}</div>
   <div class="table-card">
-    <div class="table-header"><span class="table-title">Recibos (${base.length})</span></div>
+    <div class="table-header"><span class="table-title">${buscando?"Resultados":"Pólizas"} (${filas.length})</span></div>
     <div class="table-scroll"><table>
-      <thead><tr><th>Cliente</th><th>Póliza</th><th>Recibo</th><th>Monto</th><th>Fecha límite</th><th>Estatus</th><th></th></tr></thead>
-      <tbody>${rows.join("")||`<tr><td colspan="7" class="table-empty">${filtro?"Sin recibos con este filtro. ¡Buenas noticias! 🎉":"Sin recibos registrados."}</td></tr>`}</tbody>
+      <thead><tr><th></th><th>Cliente</th><th>Póliza</th><th>Recibo por cobrar</th><th>Monto</th><th>Fecha límite</th><th>Estatus</th><th>Pagados</th><th></th></tr></thead>
+      <tbody>${rows.join("")||`<tr><td colspan="9" class="table-empty">${vacio}</td></tr>`}</tbody>
     </table></div>
   </div>`;
 }
@@ -2142,8 +2191,8 @@ function vistaComisiones(){
     </div>
   </div>
   <div class="kpi-grid">
-    <div class="kpi-card blue"><div class="kpi-label">Comisión esperada</div><div class="kpi-value">${money(esperado)}</div></div>
-    <div class="kpi-card amber"><div class="kpi-label">Reportada</div><div class="kpi-value">${money(generado)}</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">Estimada (si pagan todo)</div><div class="kpi-value">${money(esperado)}</div></div>
+    <div class="kpi-card amber"><div class="kpi-label">Ganada (recibos pagados)</div><div class="kpi-value">${money(generado)}</div><div class="kpi-sub">${esperado>0?Math.round(generado/esperado*100):0}% de lo estimado</div></div>
     <div class="kpi-card amber"><div class="kpi-label">En liquidación</div><div class="kpi-value">${money(liquidacionAmt)}</div></div>
     <div class="kpi-card green"><div class="kpi-label">Cobrada</div><div class="kpi-value">${money(cobrado)}</div></div>
   </div>
