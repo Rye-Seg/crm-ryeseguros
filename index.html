@@ -4077,7 +4077,8 @@ function guardarPoliza(id){
   if(!(prima>0)&&base>0)prima=r2(base+iva);
   if(!numero||!(prima>0)||!val("fp_cli")||!val("fp_aseg"))return alert("Número, prima, cliente y aseguradora son obligatorios.");
   const renuevaId=val("fp_renueva")||"";
-  if(DB.polizas.some(x=>x.id!==id&&String(x.numero).toLowerCase()===numero.toLowerCase()&&!(x.id===renuevaId||(x.estatus==="Renovada"&&x.id!==id))))return alert("Ya existe una póliza con el número "+numero+".");
+  const yoRenovada=id&&(DB.polizas.find(x=>x.id===id)||{}).estatus==="Renovada";
+  if(DB.polizas.some(x=>x.id!==id&&String(x.numero).toLowerCase()===numero.toLowerCase()&&!(x.id===renuevaId||x.estatus==="Renovada"||x.renovacionDe===id||(yoRenovada&&!esCancelada(x)))))return alert("Ya existe una póliza con el número "+numero+".");
   if(base>0&&Math.abs(prima-(base+iva))>1&&!confirm("La prima total ("+money2(prima)+") no coincide con prima neta + derechos + recargo + IVA ("+money2(base+iva)+").\n\n¿Guardar con el total capturado?"))return;
   const serie=(val("fp_serie")||"").trim().toUpperCase();
   if(serie){
