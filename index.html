@@ -1954,6 +1954,8 @@ function vistaRenovaciones(){
       <td><span class="pill ${ecls}">${dLabel}</span></td>
       <td style="text-align:right;white-space:nowrap;display:flex;gap:4px;padding:12px 16px">
         <button class="btn ghost icon-only sm" onclick="modalMensaje('${p.id}',0,'renovacion')" title="Enviar mensaje">📨</button>
+        <button class="btn ghost sm" onclick="modalPolizaDetalle('${p.id}')" title="Ver detalle de la póliza">📋 Detalle</button>
+        <button class="btn secondary sm" onclick="modalPoliza('${p.id}')" title="Editar número, aseguradora, prima, etc.">✏️ Editar</button>
         ${isPend?`<button class="btn ghost sm" onclick="cartaContinuidad('${p.id}')" title="Carta de renovación">📄 Carta</button>
         <button class="btn secondary sm" onclick="marcarNoRenovada('${p.id}')" title="Cliente no quiere renovar">🚫 No renovar</button>
         <button class="btn primary sm" onclick="renovarPoliza('${p.id}')">🔄 Renovar</button>`:""}
