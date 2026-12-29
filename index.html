@@ -736,7 +736,7 @@ const EST_SIN=["Reportado","En trámite","Pagado","Rechazado"];
 const TIPOS_SIN=["Colisión","Daños materiales","Robo total","Robo parcial","Pérdida total","Responsabilidad civil","Asistencia vial","Vidrios","Otro"];
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
-function hoyISO(){return new Date().toISOString().slice(0,10)}
+function hoyISO(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function normH(s){return String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")}
 function money(n){return new Intl.NumberFormat("es-MX",{style:"currency",currency:"MXN",minimumFractionDigits:0,maximumFractionDigits:0}).format(+n||0)}
@@ -1354,8 +1354,33 @@ function waResumen(id){const c=DB.clientes.find(x=>x.id===id);if(!c)return;const
 
 function marcarPagado(polId,n){
   const p=DB.polizas.find(x=>x.id===polId);if(!p)return;
-  if(!confirm("Marcar recibo como pagado?"))return;
-  p.recibos[n-1].pagado=true;p.recibos[n-1].fechaPago=hoyISO();sincComisionesPagadas();guardar();render();
+  pedirFechaPago(polId,n,false,false);
+}
+/* Pide la fecha real de pago (hoy por defecto) al marcar un recibo, o la corrige si ya estaba pagado. */
+function pedirFechaPago(polId,n,volver,editar){
+  const p=DB.polizas.find(x=>x.id===polId);if(!p)return;
+  const r=p.recibos[n-1];if(!r)return;
+  const hoy=hoyISO();
+  const val=(editar&&r.fechaPago)?r.fechaPago:hoy;
+  abrirModal((editar?"Editar fecha de pago":"Registrar pago")+" · Recibo "+n+" de "+p.recibos.length,
+   `<div class="sub" style="margin-bottom:12px">${esc(p.numero||"")} · ${money2(r.monto)} · fecha límite ${fdate(r.vence)}</div>
+    <label class="sub" style="display:block;margin-bottom:6px">Fecha en que se pagó</label>
+    <input type="date" id="fp-fecha" value="${val}" max="${hoy}" style="width:100%">
+    <div style="margin-top:8px"><button class="btn ghost sm" onclick="document.getElementById('fp-fecha').value='${hoy}'">Hoy</button></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px"><button class="btn ghost" onclick="cerrarModal();${volver?`modalPolizaDetalle('${polId}')`:""}">Cancelar</button><button class="btn success" onclick="guardarFechaPago('${polId}',${n},${volver?1:0},${editar?1:0})">${editar?"Guardar fecha":"✓ Confirmar pago"}</button></div>`);
+}
+function guardarFechaPago(polId,n,volver,editar){
+  const p=DB.polizas.find(x=>x.id===polId);if(!p)return;
+  const r=p.recibos[n-1];if(!r)return;
+  const f=(document.getElementById("fp-fecha")||{}).value||"";
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(f))return alert("Elige una fecha válida.");
+  if(f>hoyISO())return alert("La fecha de pago no puede ser futura.");
+  const antes=r.fechaPago;
+  r.pagado=true;r.fechaPago=f;
+  if(editar&&antes)registrarMovimiento(polId,"pago","Recibo "+n+" de "+p.recibos.length+": fecha de pago corregida de "+fdate(antes)+" a "+fdate(f));
+  else registrarMovimiento(polId,"pago","Recibo "+n+" de "+p.recibos.length+" marcado como pagado el "+fdate(f)+" ("+money2(r.monto)+")");
+  sincComisionesPagadas();guardar();render();cerrarModal();
+  if(volver)modalPolizaDetalle(polId);
 }
 /* La comisión se gana por recibo PAGADO: monto esperado del recibo (base × % × monto/total). */
 function sincComisionesPagadas(){
@@ -1916,6 +1941,26 @@ function vistaPolizas(){
 
 /* ─── RENOVACIONES ─── */
 // La función renovaciones() solo trae pendientes de renovar (60d, no canceladas)
+/* Póliza nueva que renovó a la póliza p (la nueva guarda renovacionDe = id de la anterior). */
+function polizaNuevaDe(p){return DB.polizas.find(x=>x.renovacionDe===p.id)||null;}
+function ligarRenovacion(id){
+  const p=DB.polizas.find(x=>x.id===id);if(!p)return;
+  const cands=DB.polizas.filter(x=>x.id!==id&&x.clienteId===p.clienteId&&!x.renovacionDe&&!DB.polizas.some(y=>y.renovacionDe===x.id&&y.id===id));
+  if(!cands.length)return alert("Este cliente no tiene otra póliza disponible para ligar.\nPrimero registra la póliza nueva (o usa 🔄 Renovar).");
+  abrirModal("Ligar póliza nueva · "+p.numero,
+    `<div class="sub" style="margin-bottom:10px">Elige la póliza nueva que renueva a ${esc(p.numero)}. La anterior quedará como Renovada y la nueva como Renovación.</div>
+     <select class="form-control" id="lig-nueva">${cands.map(x=>`<option value="${x.id}">${esc(x.numero)} · ${esc(nombreDe(DB.aseguradoras,x.aseguradoraId))} · desde ${fdate(x.inicio)} · ${money(x.prima)}</option>`).join("")}</select>
+     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px"><button class="btn ghost" onclick="cerrarModal()">Cancelar</button><button class="btn primary" onclick="confirmarLigarRenovacion('${id}')">🔗 Ligar</button></div>`);
+}
+function confirmarLigarRenovacion(id){
+  const p=DB.polizas.find(x=>x.id===id);const nid=(document.getElementById("lig-nueva")||{}).value;
+  const n=DB.polizas.find(x=>x.id===nid);if(!p||!n)return;
+  n.renovacionDe=id;n.tipoVenta="Renovación";
+  if(!esCancelada(p))p.estatus="Renovada";
+  registrarMovimiento(id,"renovacion","Renovada por la póliza "+n.numero+" (ligada manualmente)");
+  registrarMovimiento(n.id,"renovacion","Ligada como renovación de la póliza "+p.numero);
+  guardar();cerrarModal();render();
+}
 // Esta vista amplía para mostrar también el histórico de renovadas y no renovadas
 function vistaRenovaciones(){
   const all=misPolizas();
@@ -1939,7 +1984,23 @@ function vistaRenovaciones(){
 
   base=base.filter(p=>match(p.numero,nombreDe(DB.clientes,p.clienteId),nombreDe(DB.aseguradoras,p.aseguradoraId)));
 
+  const verPares=filtro==="renovadas";
   const rows=base.map(p=>{
+    if(verPares){
+      const n=polizaNuevaDe(p);
+      const dif=n?(+n.prima||0)-(+p.prima||0):0;
+      const difTxt=n&&(+p.prima>0)?`<div class="sub" style="color:${dif>0?"var(--red)":dif<0?"var(--green)":"var(--mut)"}">${dif>0?"▲ +":dif<0?"▼ ":"= "}${dif===0?"misma prima":money(dif)}</div>`:"";
+      return`<tr>
+      <td><span class="bold">${esc(nombreDe(DB.clientes,p.clienteId))}</span><div class="sub">${esc(nombreDe(DB.vendedores,p.vendedorId))}</div></td>
+      <td><span class="bold">${esc(p.numero)}</span><div class="sub">${esc(nombreDe(DB.aseguradoras,p.aseguradoraId))} · ${money(p.prima)}</div><div class="sub">${fdate(p.inicio)} → ${fdate(finVigencia(p))}</div></td>
+      <td style="color:var(--green);font-size:18px">➜</td>
+      <td>${n?`<span class="bold">${esc(n.numero)}</span><div class="sub">${esc(nombreDe(DB.aseguradoras,n.aseguradoraId))} · ${money(n.prima)}</div>${difTxt}<div class="sub">${fdate(n.inicio)} → ${fdate(finVigencia(n))}</div>`:`<span class="pill pill-amber">Sin póliza nueva ligada</span>`}</td>
+      <td style="text-align:right;white-space:nowrap">
+        <button class="btn ghost sm" onclick="modalPolizaDetalle('${p.id}')" title="Ver la póliza anterior">📋 Anterior</button>
+        ${n?`<button class="btn ghost sm" onclick="modalPolizaDetalle('${n.id}')" title="Ver la póliza nueva">📋 Nueva</button><button class="btn secondary sm" onclick="modalPoliza('${n.id}')" title="Editar la póliza nueva">✏️ Editar</button>`:`<button class="btn primary sm" onclick="ligarRenovacion('${p.id}')">🔗 Ligar póliza nueva</button>`}
+      </td>
+    </tr>`;
+    }
     const d=daysUntil(finVigencia(p));
     const [ecls,elbl]=polEstado(p);
     const dLabel=p.estatus==="Renovada"?"Renovada":p.estatus==="Cancelada · No renovada"?"No renovada":d<0?"Vencida hace "+Math.abs(d)+"d":d===0?"Vence hoy":"Vence en "+d+"d";
@@ -1980,8 +2041,8 @@ function vistaRenovaciones(){
   <div class="table-card">
     <div class="table-header"><span class="table-title">${chips.find(c=>c.id===filtro)?.label||chips[0].label}</span></div>
     <div class="table-scroll"><table>
-      <thead><tr><th>Póliza</th><th>Cliente</th><th>Aseguradora</th><th>Vendedor</th><th>Prima</th><th>Fin vigencia</th><th>Estatus</th><th></th></tr></thead>
-      <tbody>${rows.join("")||`<tr><td colspan="8" class="table-empty">🎉 Sin registros en este filtro</td></tr>`}</tbody>
+      <thead>${verPares?`<tr><th>Cliente</th><th>Póliza anterior</th><th></th><th>Póliza nueva</th><th></th></tr>`:`<tr><th>Póliza</th><th>Cliente</th><th>Aseguradora</th><th>Vendedor</th><th>Prima</th><th>Fin vigencia</th><th>Estatus</th><th></th></tr>`}</thead>
+      <tbody>${rows.join("")||`<tr><td colspan="${verPares?5:8}" class="table-empty">🎉 Sin registros en este filtro</td></tr>`}</tbody>
     </table></div>
   </div>`;
 }
@@ -2065,7 +2126,7 @@ function vistaCobranza(){
       cMonto=money(shown.monto);cFecha=fdate(shown.vence);cEst=`<span class="pill ${cls}">${label}</span>`;
     }
     const cancBadge=canc?`<div class="sub" style="color:var(--red)">${p.estatus==="Cancelada · Falta de pago"?"💳 Canc. falta pago":"✋ Canc. solicitud"}</div>`:"";
-    const btnsDe=r=>(!canc&&!r.pagado)?`<button class="btn ghost icon-only sm" onclick="event.stopPropagation();waRecibo('${p.id}',${r.n})" title="WhatsApp cobro">📱</button> <button class="btn success sm" onclick="event.stopPropagation();marcarPagado('${p.id}',${r.n})">✓ Pagado</button>`:"";
+    const btnsDe=r=>(!canc&&r.pagado)?`<button class="btn ghost sm" onclick="event.stopPropagation();pedirFechaPago('${p.id}',${r.n},false,true)" title="Editar fecha de pago">✏️ Fecha</button>`:(!canc&&!r.pagado)?`<button class="btn ghost icon-only sm" onclick="event.stopPropagation();waRecibo('${p.id}',${r.n})" title="WhatsApp cobro">📱</button> <button class="btn success sm" onclick="event.stopPropagation();marcarPagado('${p.id}',${r.n})">✓ Pagado</button>`:"";
     const detalle=i.rs.map(r=>{
       const[cls,label]=reciboEstado(r);const cur=shown&&r.n===shown.n&&!r.pagado;
       return`<tr${cur?` style="background:rgba(59,130,246,.10)"`:""}><td>${r.n} de ${total}${cur?` <span class="sub">← por cobrar</span>`:""}</td><td>${money(r.monto)}</td><td>${fdate(r.vence)}</td><td><span class="pill ${cls}">${label}</span></td><td class="sub">${r.pagado&&r.fechaPago?fdate(r.fechaPago):"—"}</td><td style="text-align:right;white-space:nowrap">${btnsDe(r)}</td></tr>`;
@@ -3715,7 +3776,7 @@ function htmlRecibosPoliza(p){
   const filas=rs.map((r,i)=>{
     const [cls,lbl]=reciboEstado(r);
     const acciones=esCancelada(p)?"":`<button class="btn ghost sm" onclick="toggleRecibo('${p.id}',${i+1})">${r.pagado?"↺ Deshacer":"✓ Pagado"}</button>${r.pagado?"":`<button class="btn ghost icon-only sm" onclick="waRecibo('${p.id}',${i+1})" title="WhatsApp cobro">📱</button>`}`;
-    return`<tr><td>${i+1}/${rs.length}</td><td>${money2(r.monto)}</td><td>${fdate(r.vence)}${i===0?'<div class="sub">30 días hábiles de tolerancia</div>':""}</td><td><span class="pill ${cls}">${lbl}</span></td><td style="text-align:right;white-space:nowrap">${acciones}</td></tr>`;
+    return`<tr><td>${i+1}/${rs.length}</td><td>${money2(r.monto)}</td><td>${fdate(r.vence)}${i===0?'<div class="sub">30 días hábiles de tolerancia</div>':""}</td><td><span class="pill ${cls}">${lbl}</span>${r.pagado&&r.fechaPago?`<div class="sub">el ${fdate(r.fechaPago)}</div>`:""}</td><td style="text-align:right;white-space:nowrap">${r.pagado&&!esCancelada(p)?`<button class="btn ghost sm" onclick="pedirFechaPago('${p.id}',${i+1},true,true)" title="Editar fecha de pago">✏️ Fecha</button>`:""}${acciones}</td></tr>`;
   }).join("");
   return`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0;font-size:12px">${desg}</div>
   <div class="table-card" style="margin-bottom:12px"><div class="table-header"><span class="table-title">Recibos (${rs.filter(r=>r.pagado).length} de ${rs.length} pagados)</span><button class="btn ghost sm" onclick="corregirPagados('${p.id}')">⚙️ Corregir cuántos están pagados</button></div>
@@ -3725,7 +3786,7 @@ function toggleRecibo(polId,n){
   const p=DB.polizas.find(x=>x.id===polId);if(!p)return;
   const r=p.recibos[n-1];if(!r)return;
   if(r.pagado){if(!confirm("¿Marcar el recibo "+n+" como NO pagado?"))return;r.pagado=false;delete r.fechaPago;registrarMovimiento(polId,"pago","Recibo "+n+" de "+p.recibos.length+": pago deshecho");}
-  else{r.pagado=true;r.fechaPago=hoyISO();registrarMovimiento(polId,"pago","Recibo "+n+" de "+p.recibos.length+" marcado como pagado ("+money2(r.monto)+")");}
+  else{pedirFechaPago(polId,n,true,false);return;}
   guardar();render();modalPolizaDetalle(polId);
 }
 function corregirPagados(polId){
