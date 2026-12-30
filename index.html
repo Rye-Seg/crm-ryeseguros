@@ -998,7 +998,7 @@ function polEstado(p){
 function reciboEstado(r){const d=daysUntil(r.vence);if(r.pagado)return["pill-green","Pagado"];if(d<0)return["pill-red",`Vencido ${Math.abs(d)}d`];if(d<=15)return["pill-amber",`Vence en ${d}d`];return["pill-slate","Pendiente"];}
 function etapaInfo(id){return ETAPAS_LEAD.find(e=>e.id===id)||ETAPAS_LEAD[0];}
 function misPolizas(){return esAdmin()?DB.polizas:DB.polizas.filter(p=>p.vendedorId===usuario.vendedorId);}
-function renovaciones(){return misPolizas().filter(p=>p.estatus!=="Cancelada"&&daysUntil(finVigencia(p))<=60);}
+function renovaciones(){return misPolizas().filter(p=>!esCancelada(p)&&p.estatus!=="Renovada"&&daysUntil(finVigencia(p))<=60);}
 function leadsActivos(){return LEADS.leads.filter(l=>!["ganado","perdido"].includes(l.etapa));}
 function diasAviso(){return DB.settings?.rye?.diasAviso||15;}
 function baseCom(p){return p.primaNeta||p.prima;}
