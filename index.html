@@ -2310,6 +2310,73 @@ function vistaComisiones(){
 /* ─── REPORTES ─── */
 function statsVendedor(v){const pols=DB.polizas.filter(p=>p.vendedorId===v.id&&p.estatus!=="Cancelada");let prima=0,comVend=0,comPagada=0;pols.forEach(p=>{prima+=p.prima;const aV=(baseCom(p)*(p.comisionPct/100))*(p.comisionVendedorPct/100);comVend+=aV;if(p.estatusComision==="vendedor_pagado")comPagada+=aV;});return{pols,prima,comVend,comPagada,comPendiente:comVend-comPagada};}
 
+/* ─── REPORTE: INCREMENTO EN RENOVACIONES (póliza anterior vs nueva) ─── */
+let repIncMes="",repIncUmbral=500;
+const REP_MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+function repIncPares(){
+  return misPolizas().filter(p=>p.estatus==="Renovada").map(a=>({a,n:polizaNuevaDe(a)})).filter(x=>x.n&&+x.a.prima>0).map(x=>{
+    const dif=(+x.n.prima||0)-(+x.a.prima||0);
+    return{a:x.a,n:x.n,dif,pct:dif/(+x.a.prima)*100,mes:String(finVigencia(x.a)).slice(0,7)};
+  });
+}
+function repIncMesLabel(m){const[y,mm]=m.split("-");return REP_MESES[+mm-1]+" "+y;}
+function repIncSet(k,v){if(k==="mes")repIncMes=v;else repIncUmbral=Math.max(0,+v||0);render();}
+function repIncFiltrados(){const todos=repIncPares();return(repIncMes?todos.filter(x=>x.mes===repIncMes):todos).sort((x,y)=>y.dif-x.dif);}
+function repIncrementos(){
+  const todos=repIncPares();
+  const meses=[...new Set(todos.map(x=>x.mes))].sort();
+  if(repIncMes&&!meses.includes(repIncMes))repIncMes="";
+  const L=repIncFiltrados();
+  const sinLigar=misPolizas().filter(p=>p.estatus==="Renovada"&&!polizaNuevaDe(p)).length;
+  const pa=L.reduce((t,x)=>t+(+x.a.prima||0),0),pn=L.reduce((t,x)=>t+(+x.n.prima||0),0);
+  const dif=pn-pa,pct=pa?dif/pa*100:0;
+  const bajan=L.filter(x=>x.dif<0).length,igual=L.filter(x=>x.dif===0).length,suben=L.filter(x=>x.dif>0).length;
+  const riesgo=L.filter(x=>x.dif>=repIncUmbral&&x.dif>0);
+  const fp=v=>(v>0?"+":"")+v.toFixed(1)+"%";
+  const fm=v=>(v>0?"+":v<0?"−":"")+money(Math.abs(v));
+  const col=v=>v>0?"var(--red)":v<0?"var(--green)":"var(--mut)";
+  const rows=L.map(x=>{
+    const alto=x.dif>0&&x.dif>=repIncUmbral;
+    const sem=x.dif<=0?`<span class="pill pill-green">Se queda</span>`:alto?`<span class="pill pill-red">Recotizar</span>`:`<span class="pill pill-amber">Vigilar</span>`;
+    return`<tr${alto?` style="background:rgba(239,68,68,.07)"`:""}>
+      <td><span class="bold">${esc(nombreDe(DB.clientes,x.a.clienteId))}</span><div class="sub">${esc(nombreDe(DB.vendedores,x.a.vendedorId))}</div></td>
+      <td><span class="bold">${esc(x.a.numero)}</span><div class="sub">${esc(nombreDe(DB.aseguradoras,x.a.aseguradoraId))} · ${money(x.a.prima)}</div><div class="sub">vencía ${fdate(finVigencia(x.a))}</div></td>
+      <td><span class="bold">${esc(x.n.numero)}</span><div class="sub">${esc(nombreDe(DB.aseguradoras,x.n.aseguradoraId))} · ${money(x.n.prima)}</div></td>
+      <td class="bold" style="color:${col(x.dif)}">${fm(x.dif)}</td>
+      <td class="bold" style="color:${col(x.dif)}">${fp(x.pct)}</td>
+      <td>${sem}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" onclick="modalPolizaDetalle('${x.n.id}')">📋 Nueva</button></td>
+    </tr>`;}).join("");
+  return`<div class="table-card" style="margin-bottom:18px">
+    <div class="table-header"><span class="table-title">📈 Incremento en renovaciones</span>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select class="form-control" style="width:auto" onchange="repIncSet('mes',this.value)"><option value="">Todos los meses</option>${meses.map(m=>`<option value="${m}"${m===repIncMes?" selected":""}>Vencían en ${repIncMesLabel(m)}</option>`).join("")}</select>
+        <label class="sub">Recotizar si sube ≥ $</label><input type="number" min="0" step="50" class="form-control" style="width:90px" value="${repIncUmbral}" onchange="repIncSet('umbral',this.value)">
+        <button class="btn secondary sm" onclick="excelIncrementos()">⬇️ Excel</button>
+      </div></div>
+    <div style="padding:14px 18px">
+      ${L.length?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;font-size:13px">
+        <div><div class="sub">Renovaciones comparadas</div><div class="bold" style="font-size:20px">${L.length}</div></div>
+        <div><div class="sub">Prima anterior → nueva</div><div class="bold">${money(pa)} → ${money(pn)}</div></div>
+        <div><div class="sub">Variación total</div><div class="bold" style="font-size:20px;color:${col(dif)}">${fm(dif)} (${fp(pct)})</div></div>
+        <div><div class="sub">🟢 Bajan o igual / 🟡🔴 Suben</div><div class="bold" style="font-size:20px">${bajan+igual} / ${suben}</div></div>
+        <div><div class="sub">🔴 Para recotizar (≥ ${money(repIncUmbral)})</div><div class="bold" style="font-size:20px;color:${riesgo.length?"var(--red)":"inherit"}">${riesgo.length} <span class="sub">de ${L.length}</span></div></div>
+      </div>`:`<div class="table-empty">Aún no hay renovaciones con póliza anterior y nueva ligadas${repIncMes?" en este mes":""}.</div>`}
+      ${sinLigar?`<div class="sub" style="margin-top:10px">⚠️ ${sinLigar} póliza${sinLigar>1?"s":""} renovada${sinLigar>1?"s":""} sin póliza nueva ligada no se cuenta${sinLigar>1?"n":""} aquí (Renovaciones → Renovadas → 🔗 Ligar).</div>`:""}
+    </div>
+    ${L.length?`<div class="table-scroll"><table>
+      <thead><tr><th>Cliente</th><th>Póliza anterior</th><th>Póliza nueva</th><th>Cambio $</th><th>Cambio %</th><th>Acción</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`:""}
+  </div>`;
+}
+function excelIncrementos(){
+  const filas=[["Cliente","Vendedor","Póliza anterior","Aseguradora anterior","Prima anterior","Vencía","Póliza nueva","Aseguradora nueva","Prima nueva","Cambio $","Cambio %","Acción"]];
+  repIncFiltrados().forEach(x=>{
+    const acc=x.dif<=0?"Se queda":(x.dif>=repIncUmbral?"Recotizar":"Vigilar");
+    filas.push([nombreDe(DB.clientes,x.a.clienteId),nombreDe(DB.vendedores,x.a.vendedorId),x.a.numero,nombreDe(DB.aseguradoras,x.a.aseguradoraId),x.a.prima,finVigencia(x.a),x.n.numero,nombreDe(DB.aseguradoras,x.n.aseguradoraId),x.n.prima,x.dif,x.pct.toFixed(1)+"%",acc]);
+  });
+  descargarCSV("incremento-renovaciones-rye-"+hoyISO()+".csv",filas);
+}
 function vistaReportes(){
   const stats=DB.vendedores.map(v=>({v,...statsVendedor(v)})).sort((a,b)=>b.prima-a.prima);
   const vig=DB.polizas.filter(p=>p.estatus!=="Cancelada"&&daysUntil(finVigencia(p))>=0).length;
@@ -2344,6 +2411,7 @@ function vistaReportes(){
     <div class="kpi-card purple"><div class="kpi-icon">🎯</div><div class="kpi-label">Prospectos activos</div><div class="kpi-value">${leadsActivos().length}</div></div>
   </div>
 
+  ${repIncrementos()}
   <div class="chart-grid">
     <div class="chart-card">
       <div class="chart-title">Producción por vendedor</div>
