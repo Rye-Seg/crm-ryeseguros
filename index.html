@@ -1048,13 +1048,20 @@ function rafagaCobranza(){
   siguiente();
 }
 
+/* "Hyundai 2017": solo marca y año, para que el cliente identifique cuál de sus vehículos es. */
+function autoTexto(p){
+  const m=String(p.marca||"").trim();if(!m)return"";
+  const marca=m.split(/\s+/).map(w=>w.length<=3?w.toUpperCase():w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(" ");
+  const y=(String(p.modelo||"").match(/\b(19|20)\d{2}\b/)||[])[0];
+  return marca+(y?" "+y:"");
+}
 function datosRecibo(polId,n){
   const p=DB.polizas.find(x=>x.id===polId)||{recibos:[]};
   const c=DB.clientes.find(x=>x.id===p.clienteId)||{};
   const aseg=DB.aseguradoras.find(x=>x.id===p.aseguradoraId)||{};
   const r=n>0?(p.recibos||[])[n-1]:null;
   const nombre=String(c.nombre||"Cliente").toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase());
-  return{nombre,polNum:p.numero||"—",aseg:aseg.nombre||"—",ramo:p.ramo||"—",
+  return{auto:autoTexto(p),nombre,polNum:p.numero||"—",aseg:aseg.nombre||"—",ramo:p.ramo||"—",
     vigDe:fdate(p.inicio),vigA:p.inicio?fdate(finVigencia(p)):"—",
     recN:r?n:"",recTotal:(p.recibos||[]).length,
     monto:r?money2(r.monto||0):"",vence:r?fdate(r.vence):"",limite:r?fdate(r.vence):"",
@@ -1069,7 +1076,7 @@ function waTextoCobro(tipo,d){
     else if(dias===0)cuando=`vence *hoy* (${d.limite})`;
     else cuando=`vence el ${d.limite} (en ${dias} día${pl(dias)})`;
   }
-  const detalle=`Póliza: ${d.polNum}\nAseguradora: ${d.aseg}\nRecibo: ${d.recN} de ${d.recTotal}\nMonto a pagar: *${d.monto}*\nFecha límite de pago: *${d.limite}*`;
+  const detalle=`📄 Póliza: ${d.polNum}\n🏢 Aseguradora: ${d.aseg}\n${d.auto?"🚗 Vehículo: "+d.auto+"\n":""}🧾 Recibo: ${d.recN} de ${d.recTotal}\n💰 Monto a pagar: *${d.monto}*\n📅 Fecha límite de pago: *${d.limite}*`;
   const link=d.linkPago?`\n\n💳 Puedes pagar aquí: ${d.linkPago}`:"";
   if(tipo==="recordatorio")
     return `Hola ${d.nombre},\n\n📋 *Recordatorio de pago — RYE Seguros*\n\nTu recibo ${d.recN} de ${d.recTotal} ${cuando}. Si no se paga a tiempo, tu póliza puede cancelarse.\n\n${detalle}${link}\n\nSi ya realizaste tu pago, compártenos tu comprobante. ¡Quedamos en espera! 🙏`;
@@ -1093,6 +1100,8 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
   const rye=DB.settings.rye||{};
   const telRye=rye.whatsapp||"525523003568";
   const telCliente=c.telefono||"";
+  const _t10=String(telRye).replace(/\D/g,"").slice(-10);
+  const telTxt=_t10.length===10?_t10.slice(0,2)+" "+_t10.slice(2,6)+" "+_t10.slice(6):telRye;
 
   const TMPLS={
     pago_vencido:{
@@ -1107,17 +1116,17 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
     },
     confirmado:{
       label:"✅ Pago confirmado",
-      wa:(d)=>`Hola ${d.nombre},\n\n✅ *Pago confirmado — RYE Seguros*\n\nPóliza: ${d.polNum}\nAseguradora: ${d.aseg}\nRecibo: ${d.recN}/${d.recTotal}\nMonto: ${d.monto}\n\n¡Tu pago ha sido registrado correctamente! Gracias por tu puntualidad. 🙌`,
+      wa:(d)=>`Hola ${d.nombre},\n\n✅ *Pago confirmado — RYE Seguros*\n\n📄 Póliza: ${d.polNum}\n🏢 Aseguradora: ${d.aseg}\n${d.auto?"🚗 Vehículo: "+d.auto+"\n":""}🧾 Recibo: ${d.recN}/${d.recTotal}\n💰 Monto: ${d.monto}\n\n¡Tu pago ha sido registrado correctamente! Gracias por tu puntualidad. 🙌`,
       email:(d)=>buildEmailPago(d,'confirmado')
     },
     bienvenida:{
       label:"🎉 Bienvenida (venta nueva)",
-      wa:(d)=>`Hola ${d.nombre},\n\n🎉 *¡Bienvenido a la familia RYE Seguros!*\n\nTu póliza ha sido emitida exitosamente:\n\nPóliza: ${d.polNum}\nAseguradora: ${d.aseg}\nRamo: ${d.ramo}\nVigencia: ${d.vigDe} al ${d.vigA}\n\n📞 Siniestros ${d.aseg}: ${d.telSin||"ver póliza"}\n🌐 ${d.webSin||""}\n\nCualquier duda, escríbenos aquí mismo. ¡Estamos para servirte! 🙏`,
+      wa:(d)=>`Hola ${d.nombre},\n\n🎉 *¡Bienvenido a la familia RYE Seguros!*\n\nTu póliza ha sido emitida exitosamente:\n\n📄 Póliza: ${d.polNum}\n🏢 Aseguradora: ${d.aseg}\n${d.auto?"🚗 Vehículo: "+d.auto+"\n":""}🛡️ Ramo: ${d.ramo}\n📅 Vigencia: ${d.vigDe} al ${d.vigA}\n\n📞 Siniestros ${d.aseg}: ${d.telSin||"ver póliza"}\n🌐 ${d.webSin||""}\n\nCualquier duda, escríbenos aquí mismo. ¡Estamos para servirte! 🙏`,
       email:(d)=>buildEmailBienvenida(d)
     },
     renovacion:{
       label:"🔄 Renovación",
-      wa:(d)=>`Hola ${d.nombre},\n\n🔄 *Tu póliza está próxima a renovar — RYE Seguros*\n\nPóliza: ${d.polNum}\nAseguradora: ${d.aseg}\nRamo: ${d.ramo}\nVencimiento: ${d.vigA}\n\nQueremos asegurarnos de que sigas protegido/a. ¿Deseas renovar en las mismas condiciones o te hacemos una cotización actualizada? 😊`,
+      wa:(d)=>`Hola ${d.nombre},\n\n🔄 *Tu póliza está próxima a renovar — RYE Seguros*\n\n📄 Póliza: ${d.polNum}\n🏢 Aseguradora: ${d.aseg}\n${d.auto?"🚗 Vehículo: "+d.auto+"\n":""}🛡️ Ramo: ${d.ramo}\n📅 Vencimiento: ${d.vigA}\n\nQueremos asegurarnos de que sigas protegido/a. ¿Deseas renovar en las mismas condiciones o te hacemos una cotización actualizada? 😊`,
       email:(d)=>buildEmailRenovacion(d)
     }
   };
@@ -1131,8 +1140,8 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px">
 <table width="600" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;max-width:600px">
 <tr><td style="background:#0F2A5E;padding:28px 32px">
-  <img src="https://i.imgur.com/placeholder.png" alt="RYE Seguros" style="height:40px" onerror="this.style.display='none'">
-  <div style="color:#fff;font-size:22px;font-weight:700;margin-top:12px">${titulos[tipo]}</div>
+  <img src="https://crm.ryeseguros.com.mx/logo-rye-blanco.png" alt="RYE Seguros" width="110" style="display:block;height:auto;border:0;margin-bottom:14px">
+  <div style="color:#fff;font-size:22px;font-weight:700;margin-top:4px">${titulos[tipo]}</div>
 </td></tr>
 <tr><td style="padding:32px">
   <p style="margin:0 0 20px;font-size:15px;color:#1e293b">Hola <strong>${d.nombre}</strong>,</p>
@@ -1140,14 +1149,14 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
     <tr style="background:#f8fafc"><td colspan="2" style="padding:12px 16px;font-weight:700;color:#0F2A5E;font-size:13px;text-transform:uppercase;letter-spacing:.5px">Detalle de póliza</td></tr>
     <tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Póliza</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px;border-top:1px solid #e2e8f0">${d.polNum}</td></tr>
     <tr style="background:#f8fafc"><td style="padding:10px 16px;color:#64748b;font-size:13px">Aseguradora</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px">${d.aseg}</td></tr>
+    ${d.auto?`<tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Vehículo</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px;border-top:1px solid #e2e8f0">${d.auto}</td></tr>`:""}
     ${d.recN?`<tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Recibo</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px;border-top:1px solid #e2e8f0">${d.recN} de ${d.recTotal}</td></tr>`:""}
     ${d.monto?`<tr style="background:#f8fafc"><td style="padding:10px 16px;color:#64748b;font-size:13px">Monto</td><td style="padding:10px 16px;font-weight:700;color:${col};font-size:14px">${d.monto}</td></tr>`:""}
     ${d.vence?`<tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Vencimiento</td><td style="padding:10px 16px;font-weight:700;color:${col};font-size:13px;border-top:1px solid #e2e8f0">${d.vence}</td></tr>`:""}
   </table>
   <table width="100%" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:24px"><tr><td>
     <div style="color:#0F2A5E;font-weight:700;font-size:13px;margin-bottom:8px">¿Tienes alguna duda?</div>
-    <div style="color:#1e40af;font-size:13px">📱 WhatsApp: <a href="https://wa.me/${telRye}" style="color:#1e40af">${telRye}</a></div>
-    <div style="color:#1e40af;font-size:13px">✉️ ${rye.email||"ryeseguros@gmail.com"}</div>
+    <div style="color:#1e40af;font-size:13px">📱 WhatsApp: <a href="https://wa.me/${telRye}" style="color:#1e40af">${telTxt}</a></div>
   </td></tr></table>
 </td></tr>
 <tr><td style="background:#0F2A5E;padding:20px 32px;text-align:center">
@@ -1163,6 +1172,7 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px">
 <table width="600" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;max-width:600px">
 <tr><td style="background:#0F2A5E;padding:28px 32px">
+  <img src="https://crm.ryeseguros.com.mx/logo-rye-blanco.png" alt="RYE Seguros" width="110" style="display:block;height:auto;border:0;margin-bottom:14px">
   <div style="color:#F59E0B;font-size:28px">🎉</div>
   <div style="color:#fff;font-size:22px;font-weight:700;margin-top:8px">¡Bienvenido a RYE Seguros!</div>
   <div style="color:#94a3b8;font-size:14px;margin-top:4px">Tu póliza ha sido emitida exitosamente</div>
@@ -1173,6 +1183,7 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
     <tr style="background:#f8fafc"><td colspan="2" style="padding:12px 16px;font-weight:700;color:#0F2A5E;font-size:13px;text-transform:uppercase;letter-spacing:.5px">Tu póliza</td></tr>
     <tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Número de póliza</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px;border-top:1px solid #e2e8f0">${d.polNum}</td></tr>
     <tr style="background:#f8fafc"><td style="padding:10px 16px;color:#64748b;font-size:13px">Aseguradora</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px">${d.aseg}</td></tr>
+    ${d.auto?`<tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Vehículo</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px;border-top:1px solid #e2e8f0">${d.auto}</td></tr>`:""}
     <tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Ramo</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px;border-top:1px solid #e2e8f0">${d.ramo}</td></tr>
     <tr style="background:#f8fafc"><td style="padding:10px 16px;color:#64748b;font-size:13px">Vigencia</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px">${d.vigDe} – ${d.vigA}</td></tr>
   </table>
@@ -1183,8 +1194,7 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
   </td></tr></table>`:""}
   <table width="100%" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:24px"><tr><td>
     <div style="color:#0F2A5E;font-weight:700;font-size:13px;margin-bottom:8px">Tu asesor RYE</div>
-    <div style="color:#1e40af;font-size:13px">📱 WhatsApp: <a href="https://wa.me/${telRye}" style="color:#1e40af">${telRye}</a></div>
-    <div style="color:#1e40af;font-size:13px">✉️ ${rye.email||"ryeseguros@gmail.com"}</div>
+    <div style="color:#1e40af;font-size:13px">📱 WhatsApp: <a href="https://wa.me/${telRye}" style="color:#1e40af">${telTxt}</a></div>
   </td></tr></table>
 </td></tr>
 <tr><td style="background:#0F2A5E;padding:20px 32px;text-align:center">
@@ -1199,6 +1209,7 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px">
 <table width="600" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;max-width:600px">
 <tr><td style="background:#0F2A5E;padding:28px 32px">
+  <img src="https://crm.ryeseguros.com.mx/logo-rye-blanco.png" alt="RYE Seguros" width="110" style="display:block;height:auto;border:0;margin-bottom:14px">
   <div style="color:#F59E0B;font-size:28px">🔄</div>
   <div style="color:#fff;font-size:22px;font-weight:700;margin-top:8px">Renovación de tu póliza</div>
   <div style="color:#94a3b8;font-size:14px;margin-top:4px">Tu protección continúa con RYE Seguros</div>
@@ -1209,6 +1220,7 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
     <tr style="background:#f8fafc"><td colspan="2" style="padding:12px 16px;font-weight:700;color:#0F2A5E;font-size:13px;text-transform:uppercase;letter-spacing:.5px">Tu póliza actual</td></tr>
     <tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Número de póliza</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px;border-top:1px solid #e2e8f0">${d.polNum}</td></tr>
     <tr style="background:#f8fafc"><td style="padding:10px 16px;color:#64748b;font-size:13px">Aseguradora</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px">${d.aseg}</td></tr>
+    ${d.auto?`<tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Vehículo</td><td style="padding:10px 16px;font-weight:700;color:#1e293b;font-size:13px;border-top:1px solid #e2e8f0">${d.auto}</td></tr>`:""}
     <tr><td style="padding:10px 16px;color:#64748b;font-size:13px;border-top:1px solid #e2e8f0">Vencimiento</td><td style="padding:10px 16px;font-weight:700;color:#DC2626;font-size:13px;border-top:1px solid #e2e8f0">${d.vigA}</td></tr>
   </table>
   <div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:8px;padding:16px;margin-bottom:24px">
@@ -1216,8 +1228,7 @@ function modalMensaje(polId,n,tipoDefault='pago_vencido'){
   </div>
   <table width="100%" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:16px;margin-bottom:24px"><tr><td>
     <div style="color:#0F2A5E;font-weight:700;font-size:13px;margin-bottom:8px">Tu asesor RYE</div>
-    <div style="color:#1e40af;font-size:13px">📱 WhatsApp: <a href="https://wa.me/${telRye}" style="color:#1e40af">${telRye}</a></div>
-    <div style="color:#1e40af;font-size:13px">✉️ ${rye.email||"ryeseguros@gmail.com"}</div>
+    <div style="color:#1e40af;font-size:13px">📱 WhatsApp: <a href="https://wa.me/${telRye}" style="color:#1e40af">${telTxt}</a></div>
   </td></tr></table>
 </td></tr>
 <tr><td style="background:#0F2A5E;padding:20px 32px;text-align:center">
